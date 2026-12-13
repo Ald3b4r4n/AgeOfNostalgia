@@ -93,7 +93,7 @@ class ReleaseClient(private val repo: String, private val userAgent: String) {
         val expected = expectedHash(release, asset) ?: return
         if (sha256(file) != expected) {
             file.delete()
-            throw IOException("O arquivo baixado está corrompido (SHA-256 não confere)")
+            throw IOException(tr("O arquivo baixado está corrompido (SHA-256 não confere)", "El archivo descargado está dañado (el SHA-256 no coincide)", "The downloaded file is corrupted (SHA-256 mismatch)"))
         }
     }
 

@@ -78,6 +78,7 @@ import io.github.ald3b4r4n.nostalgia.ui.components.IconBadge
 import io.github.ald3b4r4n.nostalgia.ui.components.NostalgiaCard
 import io.github.ald3b4r4n.nostalgia.ui.components.SectionTitle
 import io.github.ald3b4r4n.nostalgia.ui.theme.Brand
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 @Composable
 fun HomeScreen(state: AppState, wide: Boolean) {
@@ -99,8 +100,8 @@ fun HomeScreen(state: AppState, wide: Boolean) {
                         IconBadge(Icons.Rounded.NewReleases)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Nova versão ${(update as Updater.State.Available).release.version}", style = MaterialTheme.typography.titleMedium)
-                            Text("Toque para ver e instalar", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("Nova versão ${(update as Updater.State.Available).release.version}", "Nueva versión ${(update as Updater.State.Available).release.version}", "New version ${(update as Updater.State.Available).release.version}"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Toque para ver e instalar", "Toca para ver e instalar", "Tap to view and install"), style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
                     }
@@ -113,8 +114,8 @@ fun HomeScreen(state: AppState, wide: Boolean) {
                         IconBadge(Icons.Rounded.History, Brand.Gold)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Continuar: ${lastSave.name}", style = MaterialTheme.typography.titleMedium)
-                            Text("Salvo em ${Format.date(lastSave.modified)}", style = MaterialTheme.typography.bodySmall,
+                            Text(tr("Continuar: ${lastSave.name}", "Continuar: ${lastSave.name}", "Continue: ${lastSave.name}"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Salvo em ${Format.date(lastSave.modified)}", "Guardada el ${Format.date(lastSave.modified)}", "Saved on ${Format.date(lastSave.modified)}"), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
@@ -122,10 +123,10 @@ fun HomeScreen(state: AppState, wide: Boolean) {
                 }
             }
 
-            SectionTitle("Seu jogo")
+            SectionTitle(tr("Seu jogo", "Tu juego", "Your game"))
             DataCard(state, data)
 
-            SectionTitle("Como funciona")
+            SectionTitle(tr("Como funciona", "Cómo funciona", "How it works"))
             Tips(wide)
         }
     }
@@ -191,18 +192,18 @@ private fun Hero(state: AppState, ready: Boolean, wide: Boolean) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "A Era dos Reis de 1999, no celular e no PC",
+                tr("A Era dos Reis de 1999, no celular e no PC", "La Era de los Reyes de 1999, en el móvil y en el PC", "The 1999 Age of Kings, on your phone and PC"),
                 style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
                 color = Color.White.copy(alpha = 0.88f),
             )
             Spacer(Modifier.height(22.dp))
             val diff = LaunchOptions.DIFFICULTIES.firstOrNull { it.first == options.difficulty }?.second ?: ""
             val play: @Composable (Modifier) -> Unit = { m ->
-                GoldButton("Jogar", onClick = { state.playMenu() }, modifier = m, enabled = ready,
-                    icon = Icons.Rounded.PlayArrow, subtitle = "Menu do jogo: campanhas, escaramuça e saves")
+                GoldButton(tr("Jogar", "Jugar", "Play"), onClick = { state.playMenu() }, modifier = m, enabled = ready,
+                    icon = Icons.Rounded.PlayArrow, subtitle = tr("Menu do jogo: campanhas, escaramuça e saves", "Menú del juego: campañas, escaramuza y partidas guardadas", "Game menu: campaigns, skirmish and saves"))
             }
             val quick: @Composable (Modifier) -> Unit = { m ->
-                QuickPlayTile("Partida rápida", "${options.map} · $diff · direto no mapa", onClick = { state.playQuick() },
+                QuickPlayTile(tr("Partida rápida", "Partida rápida", "Quick game"), tr("${options.map} · $diff · direto no mapa", "${options.map} · $diff · directo al mapa", "${options.map} · $diff · straight to the map"), onClick = { state.playQuick() },
                     modifier = m, enabled = ready, icon = Icons.Rounded.Bolt)
             }
             if (wide) {
@@ -218,7 +219,7 @@ private fun Hero(state: AppState, ready: Boolean, wide: Boolean) {
             }
             if (!ready) {
                 Spacer(Modifier.height(10.dp))
-                Text("Prepare os dados do jogo abaixo para começar.", color = Color.White.copy(alpha = 0.75f),
+                Text(tr("Prepare os dados do jogo abaixo para começar.", "Prepara los datos del juego abajo para empezar.", "Prepare the game data below to start."), color = Color.White.copy(alpha = 0.75f),
                     style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -244,10 +245,10 @@ private fun DataCard(state: AppState, data: DataState) {
                         IconBadge(Icons.Rounded.Album)
                         Spacer(Modifier.width(14.dp))
                         Column {
-                            Text("Traga o CD do Age of Kings (1999)", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Traga o CD do Age of Kings (1999)", "Trae el CD de Age of Kings (1999)", "Bring your Age of Kings CD (1999)"), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Escolha a imagem do seu CD original (.iso, .bin, .b6i, .img, .mdf). O launcher extrai e " +
-                                    "prepara tudo sozinho, sem instalar mais nada. Nenhum arquivo do jogo sai do seu aparelho.",
+                                tr("Escolha a imagem do seu CD original (.iso, .bin, .b6i, .img, .mdf). O launcher extrai e ", "Elige la imagen de tu CD original (.iso, .bin, .b6i, .img, .mdf). El launcher extrae y ", "Pick the image of your original CD (.iso, .bin, .b6i, .img, .mdf). The launcher extracts and ") +
+                                    tr("prepara tudo sozinho, sem instalar mais nada. Nenhum arquivo do jogo sai do seu aparelho.", "prepara todo solo, sin instalar nada más. Ningún archivo del juego sale de tu dispositivo.", "prepares everything by itself, with nothing else to install. No game file leaves your device."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -259,14 +260,14 @@ private fun DataCard(state: AppState, data: DataState) {
                     Text(data.title, style = MaterialTheme.typography.titleMedium)
                     GoldProgressBar(data.progress ?: 0f, indeterminate = data.progress == null)
                     Text(data.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { state.platform.cancelImport() }) { Text("Cancelar") }
+                    TextButton(onClick = { state.platform.cancelImport() }) { Text(tr("Cancelar", "Cancelar", "Cancel")) }
                 }
                 is DataState.Ready -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(Icons.Rounded.CheckCircle, Brand.Green)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Pronto para jogar", style = MaterialTheme.typography.titleMedium,
+                            Text(tr("Pronto para jogar", "Listo para jugar", "Ready to play"), style = MaterialTheme.typography.titleMedium,
                                 color = if (castle != null) Brand.GoldLight else Color.Unspecified)
                             Text("${Format.bytes(data.sizeBytes)} · ${data.location}", style = MaterialTheme.typography.bodySmall,
                                 color = if (castle != null) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -277,13 +278,13 @@ private fun DataCard(state: AppState, data: DataState) {
                             OutlinedButton(onClick = { state.platform.openFolder(java.io.File(data.location)) }) {
                                 Icon(Icons.Rounded.FolderOpen, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Abrir pasta")
+                                Text(tr("Abrir pasta", "Abrir carpeta", "Open folder"))
                             }
                         }
                         TextButton(onClick = { confirmRemove = true }) {
                             Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Remover dados")
+                            Text(tr("Remover dados", "Quitar datos", "Remove data"))
                         }
                     }
                 }
@@ -292,7 +293,7 @@ private fun DataCard(state: AppState, data: DataState) {
                         IconBadge(Icons.Rounded.ErrorOutline, MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(14.dp))
                         Column {
-                            Text("Não foi possível preparar o jogo", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Não foi possível preparar o jogo", "No se pudo preparar el juego", "Could not prepare the game"), style = MaterialTheme.typography.titleMedium)
                             Text(data.message, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -314,12 +315,12 @@ private fun DataCard(state: AppState, data: DataState) {
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remover os dados do jogo?") },
-            text = { Text("Os arquivos preparados serão apagados deste aparelho. Seus jogos salvos são mantidos. Para jogar de novo, importe o CD outra vez.") },
+            title = { Text(tr("Remover os dados do jogo?", "¿Quitar los datos del juego?", "Remove the game data?")) },
+            text = { Text(tr("Os arquivos preparados serão apagados deste aparelho. Seus jogos salvos são mantidos. Para jogar de novo, importe o CD outra vez.", "Los archivos preparados se borrarán de este dispositivo. Tus partidas guardadas se conservan. Para volver a jugar, importa el CD otra vez.", "The prepared files will be deleted from this device. Your saved games are kept. To play again, import the CD once more.")) },
             confirmButton = {
-                Button(onClick = { confirmRemove = false; state.platform.removeGameData() }) { Text("Remover") }
+                Button(onClick = { confirmRemove = false; state.platform.removeGameData() }) { Text(tr("Remover", "Quitar", "Remove")) }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(tr("Cancelar", "Cancelar", "Cancel")) } },
         )
     }
 }
@@ -350,9 +351,9 @@ private fun ImportButtons(state: AppState) {
 @Composable
 private fun Tips(wide: Boolean) {
     val tips = listOf(
-        Triple(Icons.Rounded.Album, "1 · Importe o seu CD", "Imagem .iso, .bin, .b6i ou a pasta do CD. Só o Age of Kings original de 1999."),
-        Triple(Icons.Rounded.Explore, "2 · O launcher prepara", "Extrai os arquivos, descompacta o EMPIRES2.CAB e converte as regras do jogo."),
-        Triple(Icons.Rounded.Shield, "3 · Jogue", "Campanhas, mapas aleatórios, rede local, editor de cenários, painel de cheats e saves."),
+        Triple(Icons.Rounded.Album, tr("1 · Importe o seu CD", "1 · Importa tu CD", "1 · Import your CD"), tr("Imagem .iso, .bin, .b6i ou a pasta do CD. Só o Age of Kings original de 1999.", "Imagen .iso, .bin, .b6i o la carpeta del CD. Solo el Age of Kings original de 1999.", "An .iso, .bin or .b6i image or the CD folder. Only the original 1999 Age of Kings.")),
+        Triple(Icons.Rounded.Explore, tr("2 · O launcher prepara", "2 · El launcher lo prepara", "2 · The launcher prepares it"), tr("Extrai os arquivos, descompacta o EMPIRES2.CAB e converte as regras do jogo.", "Extrae los archivos, descomprime EMPIRES2.CAB y convierte las reglas del juego.", "Extracts the files, unpacks EMPIRES2.CAB and converts the game rules.")),
+        Triple(Icons.Rounded.Shield, tr("3 · Jogue", "3 · Juega", "3 · Play"), tr("Campanhas, mapas aleatórios, rede local, editor de cenários, painel de cheats e saves.", "Campañas, mapas aleatorios, red local, editor de escenarios, panel de trucos y partidas guardadas.", "Campaigns, random maps, LAN, scenario editor, cheat panel and saves.")),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (wide) 3 else 1) {
         tips.forEach { (icon, title, text) ->

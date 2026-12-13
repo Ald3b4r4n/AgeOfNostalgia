@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 /**
  * O launcher no Windows. Mantém em %LOCALAPPDATA%\AgeOfNostalgia\game o layout que o
@@ -66,9 +67,9 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
     private val state = MutableStateFlow<DataState>(DataState.Missing)
     override val dataState: StateFlow<DataState> = state
 
-    override val importSources = listOf(
-        ImportSource("disc", "Escolher imagem do CD", ".iso, .bin, .b6i, .img, .mdf"),
-        ImportSource("folder", "Escolher pasta ou drive do CD", "CD no leitor, imagem montada ou cópia"),
+    override val importSources get() = listOf(
+        ImportSource("disc", tr("Escolher imagem do CD", "Elegir imagen del CD", "Choose CD image"), ".iso, .bin, .b6i, .img, .mdf"),
+        ImportSource("folder", tr("Escolher pasta ou drive do CD", "Elegir carpeta o unidad del CD", "Choose CD folder or drive"), tr("CD no leitor, imagem montada ou cópia", "CD en el lector, imagen montada o copia", "CD in the drive, mounted image or copy")),
     )
 
     init {
@@ -95,7 +96,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
     }
 
     private fun pickImage(): File? {
-        val dialog = FileDialog(window(), "Imagem do CD do Age of Kings", FileDialog.LOAD)
+        val dialog = FileDialog(window(), tr("Imagem do CD do Age of Kings", "Imagen del CD de Age of Kings", "Age of Kings CD image"), FileDialog.LOAD)
         dialog.setFilenameFilter { _, name -> name.substringAfterLast('.', "").lowercase() in DiscImage.EXTENSIONS }
         dialog.file = "*.iso;*.bin;*.b6i;*.img;*.mdf"
         dialog.isVisible = true
@@ -104,7 +105,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
 
     private fun pickFolder(): File? {
         val chooser = JFileChooser().apply {
-            dialogTitle = "Pasta ou drive do CD do Age of Kings"
+            dialogTitle = tr("Pasta ou drive do CD do Age of Kings", "Carpeta o unidad del CD de Age of Kings", "Age of Kings CD folder or drive")
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
         }
         return if (chooser.showOpenDialog(window()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
@@ -122,17 +123,17 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
             marker.delete()
             log.delete()
             val cd = File(game, GameLayout.CD_DIR)
-            work("Lendo o CD", "Preparando a pasta…", null)
+            work(tr("Lendo o CD", "Leyendo el CD", "Reading the CD"), tr("Preparando a pasta…", "Preparando la carpeta…", "Preparing the folder…"), null)
             installEngine()
             cd.deleteRecursively()
             File(game, "assets").deleteRecursively()
             if (source.isDirectory) copyFolder(source, cd) else extractImage(source, cd)
             val missing = GameLayout.missing(cd)
             if (missing.isNotEmpty()) {
-                throw IOException("Este disco não parece ser o Age of Empires II: The Age of Kings (faltam ${missing.joinToString()}).")
+                throw IOException(tr("Este disco não parece ser o Age of Empires II: The Age of Kings (faltam ${missing.joinToString()}).", "Este disco no parece ser Age of Empires II: The Age of Kings (faltan ${missing.joinToString()}).", "This disc does not look like Age of Empires II: The Age of Kings (missing ${missing.joinToString()})."))
             }
             prepare()
-            work("Finalizando", "Liberando espaço…", 0.98f)
+            work(tr("Finalizando", "Finalizando", "Finishing"), tr("Liberando espaço…", "Liberando espacio…", "Freeing up space…"), 0.98f)
             GameLayout.prune(cd)
             marker.writeText(BuildInfo.ENGINE)
             state.value = DataState.Ready(GameLayout.size(game), game.absolutePath)
@@ -148,7 +149,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
     /** Copia o motor e as ferramentas do pacote para a pasta do jogo (a cada versão). */
     private fun installEngine() {
         val engine = File(resources, "engine")
-        if (!File(engine, "build/OpenAoK.exe").isFile) throw IOException("Motor não encontrado no pacote ($engine)")
+        if (!File(engine, "build/OpenAoK.exe").isFile) throw IOException(tr("Motor não encontrado no pacote ($engine)", "Motor no encontrado en el paquete ($engine)", "Engine not found in the package ($engine)"))
         File(game, "build").mkdirs()
         engine.walkTopDown().filter { it.isFile }.forEach { f ->
             val target = File(game, f.relativeTo(engine).path)
@@ -160,7 +161,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
     private fun extractImage(image: File, cd: File) {
         DiscImage.open(image).use { disc ->
             disc.extractAll(cd, include = { GameLayout.wanted(it.path) }, isCancelled = { cancelled }) { done, total ->
-                work("Extraindo o CD (${disc.volumeId})", "${Format.bytes(done)} de ${Format.bytes(total)}", 0.4f * done / total.coerceAtLeast(1))
+                work(tr("Extraindo o CD (${disc.volumeId})", "Extrayendo el CD (${disc.volumeId})", "Extracting the CD (${disc.volumeId})"), tr("${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} of ${Format.bytes(total)}"), 0.4f * done / total.coerceAtLeast(1))
             }
         }
     }
@@ -178,15 +179,15 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
             target.parentFile.mkdirs()
             f.copyTo(target, overwrite = true)
             done += f.length()
-            work("Copiando o CD", "${Format.bytes(done)} de ${Format.bytes(total)}", 0.4f * done / total)
+            work(tr("Copiando o CD", "Copiando el CD", "Copying the CD"), tr("${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} of ${Format.bytes(total)}"), 0.4f * done / total)
         }
     }
 
     /** prepare_data.py do OpenAoK, com o Python embutido. */
     private fun prepare() {
         val python = File(resources, "python/python.exe")
-        if (!python.isFile) throw IOException("Python embutido não encontrado ($python)")
-        work("Preparando o jogo", "Descompactando o EMPIRES2.CAB…", 0.42f)
+        if (!python.isFile) throw IOException(tr("Python embutido não encontrado ($python)", "Python integrado no encontrado ($python)", "Bundled Python not found ($python)"))
+        work(tr("Preparando o jogo", "Preparando el juego", "Preparing the game"), tr("Descompactando o EMPIRES2.CAB…", "Descomprimiendo EMPIRES2.CAB…", "Unpacking EMPIRES2.CAB…"), 0.42f)
         val steps = listOf("unpacking", "reading", "extract_tables", "extract_language", "extract_rules", "extract_terrain",
             "extract_interface", "extract_animation", "extract_slp", "extract_annexes", "generate_annex", "extract_building",
             "extract_blendmasks", "extract_ai", "extract_techtree", "extract_hotkeys", "extract_connections", "Game data ready")
@@ -199,12 +200,12 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
                 out.appendLine(line)
                 out.flush()
                 val i = steps.indexOfFirst { line.contains(it) }
-                if (i >= 0) work("Preparando o jogo", line.trim().removePrefix("==> "), 0.45f + 0.5f * (i + 1) / steps.size)
+                if (i >= 0) work(tr("Preparando o jogo", "Preparando el juego", "Preparing the game"), line.trim().removePrefix("==> "), 0.45f + 0.5f * (i + 1) / steps.size)
             }
         }
         val code = p.waitFor()
         process = null
-        if (code != 0) throw IOException("O preparo dos dados falhou (código $code).")
+        if (code != 0) throw IOException(tr("O preparo dos dados falhou (código $code).", "La preparación de los datos falló (código $code).", "Data preparation failed (code $code)."))
     }
 
     override fun cancelImport() {
@@ -223,7 +224,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
 
     override fun play(options: LaunchOptions, filter: ImageFilter) {
         val exe = File(game, "build/OpenAoK.exe")
-        if (!exe.isFile) throw IOException("O motor não está instalado: importe o CD de novo.")
+        if (!exe.isFile) throw IOException(tr("O motor não está instalado: importe o CD de novo.", "El motor no está instalado: importa el CD de nuevo.", "The engine is not installed: import the CD again."))
         // Atualiza o motor se o launcher trouxe uma versão nova.
         if (marker.readText().trim() != BuildInfo.ENGINE) {
             installEngine()

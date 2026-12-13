@@ -3,6 +3,10 @@
 Todas as versões publicadas do Age of Nostalgia. Cada build vai para o GitHub Releases
 (Android e Windows).
 
+## [1.3.0] - 2026-12-13
+
+- Launcher em três idiomas: português (Brasil), espanhol e inglês. A escolha fica em Ajustes › Aplicativo › Idioma do launcher; sem escolha, segue o idioma do sistema. O jogo continua no idioma do CD.
+
 ## [1.2.1] - 2026-12-13
 
 - Android: os filtros FSR, Bicúbico, Pixel art suave e CRT deixavam o jogo azulado (vermelho e azul trocados no OpenGL ES). Corrigido.

@@ -10,18 +10,22 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ald3b4r4n.nostalgia.core.ImageFilter
 import io.github.ald3b4r4n.nostalgia.core.LaunchOptions
+import io.github.ald3b4r4n.nostalgia.core.Language
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import io.github.ald3b4r4n.nostalgia.core.tr
 
-enum class Screen(val label: String, val icon: ImageVector) {
-    HOME("Início", Icons.Rounded.Castle),
-    QUICK("Partida", Icons.Rounded.Map),
-    CHEATS("Cheats", Icons.Rounded.AutoFixHigh),
-    SAVES("Saves", Icons.Rounded.Save),
-    SETTINGS("Ajustes", Icons.Rounded.Tune),
-    ABOUT("Sobre", Icons.Rounded.Info),
+enum class Screen(private val pt: String, private val es: String, private val en: String, val icon: ImageVector) {
+    HOME("Início", "Inicio", "Home", Icons.Rounded.Castle),
+    QUICK("Partida", "Partida", "Match", Icons.Rounded.Map),
+    CHEATS("Cheats", "Trucos", "Cheats", Icons.Rounded.AutoFixHigh),
+    SAVES("Saves", "Partidas", "Saves", Icons.Rounded.Save),
+    SETTINGS("Ajustes", "Ajustes", "Settings", Icons.Rounded.Tune),
+    ABOUT("Sobre", "Info", "About", Icons.Rounded.Info);
+
+    val label: String get() = tr(pt, es, en)
 }
 
 class AppState(val platform: Platform, scope: CoroutineScope) {
@@ -38,6 +42,9 @@ class AppState(val platform: Platform, scope: CoroutineScope) {
 
     private val _dark = MutableStateFlow(platform.settings.darkTheme)
     val dark: StateFlow<Boolean> = _dark.asStateFlow()
+
+    private val _language = MutableStateFlow(platform.settings.language)
+    val language: StateFlow<Language> = _language.asStateFlow()
 
     private val _autoUpdate = MutableStateFlow(platform.settings.autoUpdate)
     val autoUpdate: StateFlow<Boolean> = _autoUpdate.asStateFlow()
@@ -76,6 +83,11 @@ class AppState(val platform: Platform, scope: CoroutineScope) {
         platform.settings.darkTheme = v
     }
 
+    fun setLanguage(v: Language) {
+        platform.settings.language = v
+        _language.value = v
+    }
+
     fun setAutoUpdate(v: Boolean) {
         _autoUpdate.value = v
         platform.settings.autoUpdate = v
@@ -102,10 +114,10 @@ class AppState(val platform: Platform, scope: CoroutineScope) {
 
     private fun launch(o: LaunchOptions) {
         if (platform.dataState.value !is DataState.Ready) {
-            toast("Prepare os dados do jogo primeiro, na tela Início.")
+            toast(tr("Prepare os dados do jogo primeiro, na tela Início.", "Prepara primero los datos del juego, en la pantalla Inicio.", "Prepare the game data first, on the Home screen."))
             go(Screen.HOME)
             return
         }
-        runCatching { platform.play(o, _filter.value) }.onFailure { toast(it.message ?: "Não foi possível iniciar o jogo") }
+        runCatching { platform.play(o, _filter.value) }.onFailure { toast(it.message ?: tr("Não foi possível iniciar o jogo", "No se pudo iniciar el juego", "Could not start the game")) }
     }
 }

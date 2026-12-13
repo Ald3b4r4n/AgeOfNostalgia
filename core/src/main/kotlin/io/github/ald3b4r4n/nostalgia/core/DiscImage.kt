@@ -41,7 +41,7 @@ class DiscImage private constructor(
     }
 
     private fun walk(lba: Long, size: Long, prefix: String, out: MutableList<Entry>, depth: Int) {
-        if (depth > 32) throw IOException("Estrutura de pastas inválida no disco")
+        if (depth > 32) throw IOException(tr("Estrutura de pastas inválida no disco", "Estructura de carpetas no válida en el disco", "Invalid folder structure on the disc"))
         val data = read(lba, size.toInt())
         var p = 0
         while (p < data.size) {
@@ -85,7 +85,7 @@ class DiscImage private constructor(
         for (e in all) {
             if (isCancelled()) throw InterruptedException("Cancelado")
             val out = File(root, e.path)
-            if (!out.canonicalPath.startsWith(root.path)) throw IOException("Caminho inválido no disco: ${e.path}")
+            if (!out.canonicalPath.startsWith(root.path)) throw IOException(tr("Caminho inválido no disco: ${e.path}", "Ruta no válida en el disco: ${e.path}", "Invalid path on the disc: ${e.path}"))
             if (e.isDirectory) {
                 out.mkdirs()
                 continue
@@ -161,7 +161,7 @@ class DiscImage private constructor(
                 throw e
             }
             raf.close()
-            throw IOException("Não encontrei um sistema de arquivos ISO 9660 em ${file.name}")
+            throw IOException(tr("Não encontrei um sistema de arquivos ISO 9660 em ${file.name}", "No se encontró un sistema de archivos ISO 9660 en ${file.name}", "No ISO 9660 file system found in ${file.name}"))
         }
 
         private fun u32(b: ByteArray, at: Int): Long =
@@ -170,7 +170,7 @@ class DiscImage private constructor(
 
         private fun safeName(name: String) {
             if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name || ':' in name) {
-                throw IOException("Nome de arquivo inválido no disco: $name")
+                throw IOException(tr("Nome de arquivo inválido no disco: $name", "Nombre de archivo no válido en el disco: $name", "Invalid file name on the disc: $name"))
             }
         }
 

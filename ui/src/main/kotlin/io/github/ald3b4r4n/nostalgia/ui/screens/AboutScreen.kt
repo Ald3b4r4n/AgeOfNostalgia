@@ -73,23 +73,24 @@ import io.github.ald3b4r4n.nostalgia.ui.components.Emblem
 import io.github.ald3b4r4n.nostalgia.ui.components.GoldProgressBar
 import io.github.ald3b4r4n.nostalgia.ui.components.NostalgiaCard
 import io.github.ald3b4r4n.nostalgia.ui.theme.Brand
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 private const val SITE = "https://antoniorafael.com.br"
 private const val GITHUB = "https://github.com/Ald3b4r4n"
 private const val LINKEDIN = "https://www.linkedin.com/in/antonio-rafael-souza-cruz-de-noronha-249539111/"
 
 /** Componentes de terceiros e suas licenças (o aviso que cada licença pede). */
-private val NOTICES = listOf(
-    "OpenAoK" to "Motor do jogo · MIT · © 2026 Zaydme8 e colaboradores",
-    "SDL 2" to "Janela, áudio e entrada · zlib",
-    "FreeType" to "Fontes · FreeType License · © The FreeType Project",
-    "EnTT, nlohmann/json, stb_image" to "Bibliotecas do motor · MIT",
-    "minimp3" to "Música · CC0",
-    "Decodificador Indeo 5 (FFmpeg)" to "Vídeos do jogo · LGPL-2.1",
-    "genieutils" to "Leitura do EMPIRES2.DAT no preparo · LGPL-3.0",
-    "libmspack" to "Extração do EMPIRES2.CAB no Android · LGPL-2.1",
-    "Python" to "Scripts de preparo embutidos · PSF License",
-    "Liberation Sans" to "Fonte no lugar do Arial · SIL Open Font License 1.1",
+private val NOTICES get() = listOf(
+    "OpenAoK" to tr("Motor do jogo · MIT · © 2026 Zaydme8 e colaboradores", "Motor del juego · MIT · © 2026 Zaydme8 y colaboradores", "Game engine · MIT · © 2026 Zaydme8 and contributors"),
+    "SDL 2" to tr("Janela, áudio e entrada · zlib", "Ventana, audio y entrada · zlib", "Window, audio and input · zlib"),
+    "FreeType" to tr("Fontes · FreeType License · © The FreeType Project", "Fuentes · FreeType License · © The FreeType Project", "Fonts · FreeType License · © The FreeType Project"),
+    "EnTT, nlohmann/json, stb_image" to tr("Bibliotecas do motor · MIT", "Bibliotecas del motor · MIT", "Engine libraries · MIT"),
+    "minimp3" to tr("Música · CC0", "Música · CC0", "Music · CC0"),
+    tr("Decodificador Indeo 5 (FFmpeg)", "Decodificador Indeo 5 (FFmpeg)", "Indeo 5 decoder (FFmpeg)") to tr("Vídeos do jogo · LGPL-2.1", "Vídeos del juego · LGPL-2.1", "Game videos · LGPL-2.1"),
+    "genieutils" to tr("Leitura do EMPIRES2.DAT no preparo · LGPL-3.0", "Lectura de EMPIRES2.DAT en la preparación · LGPL-3.0", "Reads EMPIRES2.DAT during setup · LGPL-3.0"),
+    "libmspack" to tr("Extração do EMPIRES2.CAB no Android · LGPL-2.1", "Extracción de EMPIRES2.CAB en Android · LGPL-2.1", "Extracts EMPIRES2.CAB on Android · LGPL-2.1"),
+    "Python" to tr("Scripts de preparo embutidos · PSF License", "Scripts de preparación integrados · PSF License", "Bundled setup scripts · PSF License"),
+    "Liberation Sans" to tr("Fonte no lugar do Arial · SIL Open Font License 1.1", "Fuente en lugar de Arial · SIL Open Font License 1.1", "Font in place of Arial · SIL Open Font License 1.1"),
     "Kotlin, Jetpack Compose, Compose Multiplatform" to "Launcher · Apache 2.0",
 )
 
@@ -119,7 +120,7 @@ fun AboutScreen(state: AppState) {
                     }
                     Spacer(Modifier.height(16.dp))
                     Text("Antônio Rafael", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                    Text("Desenvolvedor Android e Desktop", style = MaterialTheme.typography.titleMedium, color = Brand.GoldLight)
+                    Text(tr("Desenvolvedor Android e Desktop", "Desarrollador Android y Desktop", "Android and Desktop Developer"), style = MaterialTheme.typography.titleMedium, color = Brand.GoldLight)
                     Spacer(Modifier.height(4.dp))
                     Text("CEO — A&R Software Development", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
                 }
@@ -129,26 +130,26 @@ fun AboutScreen(state: AppState) {
                 UpdateCard(state.updater)
 
                 Text(
-                    "Projeto e desenvolvo aplicativos Android, nativos em Kotlin e multiplataforma em Flutter, " +
-                        "e softwares para desktop em C++, C# e Python. Arquitetura sólida, desempenho e qualidade, " +
-                        "do protótipo à entrega.",
+                    tr("Projeto e desenvolvo aplicativos Android, nativos em Kotlin e multiplataforma em Flutter, ", "Diseño y desarrollo aplicaciones Android, nativas en Kotlin y multiplataforma en Flutter, ", "I design and build Android apps, native in Kotlin and cross-platform in Flutter, ") +
+                        tr("e softwares para desktop em C++, C# e Python. Arquitetura sólida, desempenho e qualidade, ", "y software de escritorio en C++, C# y Python. Arquitectura sólida, rendimiento y calidad, ", "and desktop software in C++, C# and Python. Solid architecture, performance and quality, ") +
+                        tr("do protótipo à entrega.", "del prototipo a la entrega.", "from prototype to delivery."),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    "Engenheiro de Software, policial militar, casado e pai. Fundei a A&R Software Development " +
-                        "para construir produtos digitais que resolvem problemas reais do dia a dia.",
+                    tr("Engenheiro de Software, policial militar, casado e pai. Fundei a A&R Software Development ", "Ingeniero de software, policía militar, casado y padre. Fundé A&R Software Development ", "Software engineer, military police officer, husband and father. I founded A&R Software Development ") +
+                        tr("para construir produtos digitais que resolvem problemas reais do dia a dia.", "para crear productos digitales que resuelven problemas reales del día a día.", "to build digital products that solve real everyday problems."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                StackCard(Icons.Rounded.PhoneAndroid, "Android", "Apps nativos e multiplataforma, offline-first.",
+                StackCard(Icons.Rounded.PhoneAndroid, "Android", tr("Apps nativos e multiplataforma, offline-first.", "Apps nativas y multiplataforma, offline-first.", "Native and cross-platform apps, offline-first."),
                     listOf("Kotlin", "Jetpack Compose", "Flutter", "Dart", "Room"), Color(0xFFE3707A))
-                StackCard(Icons.Rounded.Computer, "Desktop", "Software para Windows, do utilitário ao runtime nativo.",
+                StackCard(Icons.Rounded.Computer, "Desktop", tr("Software para Windows, do utilitário ao runtime nativo.", "Software para Windows, de la utilidad al runtime nativo.", "Windows software, from utilities to native runtimes."),
                     listOf("C++", "C#", "Python", "Kotlin", "Compose Multiplatform", "CMake"), Brand.Gold)
 
                 Text("Links", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                LinkRow(Icons.Rounded.Language, "Site e portfólio", "antoniorafael.com.br") { open(SITE) }
-                LinkRow(Icons.Rounded.Code, "Repositório do Age of Nostalgia", state.updater.repoUrl.removePrefix("https://")) {
+                LinkRow(Icons.Rounded.Language, tr("Site e portfólio", "Sitio y portafolio", "Website and portfolio"), "antoniorafael.com.br") { open(SITE) }
+                LinkRow(Icons.Rounded.Code, tr("Repositório do Age of Nostalgia", "Repositorio de Age of Nostalgia", "Age of Nostalgia repository"), state.updater.repoUrl.removePrefix("https://")) {
                     open(state.updater.repoUrl)
                 }
                 LinkRow(Icons.Rounded.Code, "GitHub", "github.com/Ald3b4r4n") { open(GITHUB) }
@@ -162,8 +163,8 @@ fun AboutScreen(state: AppState) {
                         Icon(Icons.Rounded.Gavel, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Licenças", style = MaterialTheme.typography.titleSmall)
-                            Text("Código aberto usado no app", style = MaterialTheme.typography.bodySmall,
+                            Text(tr("Licenças", "Licencias", "Licenses"), style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Código aberto usado no app", "Código abierto usado en la app", "Open source used in the app"), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(if (showNotices) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
@@ -178,8 +179,8 @@ fun AboutScreen(state: AppState) {
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
-                            "Age of Empires II é marca da Microsoft. Este projeto não tem vínculo com a Microsoft e não " +
-                                "inclui nenhum arquivo do jogo: os dados vêm do CD do próprio jogador.",
+                            tr("Age of Empires II é marca da Microsoft. Este projeto não tem vínculo com a Microsoft e não ", "Age of Empires II es una marca de Microsoft. Este proyecto no tiene vínculo con Microsoft y no ", "Age of Empires II is a trademark of Microsoft. This project is not affiliated with Microsoft and does not ") +
+                                tr("inclui nenhum arquivo do jogo: os dados vêm do CD do próprio jogador.", "incluye ningún archivo del juego: los datos vienen del CD del propio jugador.", "include any game file: the data comes from the player's own CD."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -197,7 +198,7 @@ fun AboutScreen(state: AppState) {
                     }
                 }
                 Text(
-                    "Feito no Brasil por Antônio Rafael",
+                    tr("Feito no Brasil por Antônio Rafael", "Hecho en Brasil por Antônio Rafael", "Made in Brazil by Antônio Rafael"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center,
@@ -265,21 +266,21 @@ fun UpdateCard(updater: Updater, modifier: Modifier = Modifier) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (val s = state) {
                 Updater.State.Idle -> {
-                    Header(Icons.Rounded.SystemUpdate, "Versão ${updater.currentVersion}", "Atualizações pelo GitHub Releases")
-                    Button(onClick = { updater.check() }) { Text("Verificar atualização") }
+                    Header(Icons.Rounded.SystemUpdate, tr("Versão ${updater.currentVersion}", "Versión ${updater.currentVersion}", "Version ${updater.currentVersion}"), tr("Atualizações pelo GitHub Releases", "Actualizaciones por GitHub Releases", "Updates through GitHub Releases"))
+                    Button(onClick = { updater.check() }) { Text(tr("Verificar atualização", "Buscar actualización", "Check for updates")) }
                 }
                 Updater.State.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
                     Spacer(Modifier.width(14.dp))
-                    Text("Consultando o GitHub…")
+                    Text(tr("Consultando o GitHub…", "Consultando GitHub…", "Checking GitHub…"))
                 }
                 is Updater.State.UpToDate -> {
-                    Header(Icons.Rounded.CheckCircle, "Você está na versão mais recente", "Instalada: ${updater.currentVersion} · Última: ${s.latest}")
-                    OutlinedButton(onClick = { updater.check() }) { Text("Verificar de novo") }
+                    Header(Icons.Rounded.CheckCircle, tr("Você está na versão mais recente", "Tienes la versión más reciente", "You have the latest version"), tr("Instalada: ${updater.currentVersion} · Última: ${s.latest}", "Instalada: ${updater.currentVersion} · Última: ${s.latest}", "Installed: ${updater.currentVersion} · Latest: ${s.latest}"))
+                    OutlinedButton(onClick = { updater.check() }) { Text(tr("Verificar de novo", "Buscar de nuevo", "Check again")) }
                 }
                 is Updater.State.Available -> {
                     val size = s.asset?.size?.takeIf { it > 0 }?.let { " · ${Format.bytes(it)}" } ?: ""
-                    Header(Icons.Rounded.NewReleases, "Nova versão ${s.release.version}", "Instalada: ${updater.currentVersion}$size")
+                    Header(Icons.Rounded.NewReleases, tr("Nova versão ${s.release.version}", "Nueva versión ${s.release.version}", "New version ${s.release.version}"), tr("Instalada: ${updater.currentVersion}$size", "Instalada: ${updater.currentVersion}$size", "Installed: ${updater.currentVersion}$size"))
                     if (s.release.notes.isNotBlank()) {
                         Text(
                             s.release.notes.lines().filterNot { it.startsWith("|") || it.startsWith("---") }.joinToString("\n").trim(),
@@ -292,41 +293,41 @@ fun UpdateCard(updater: Updater, modifier: Modifier = Modifier) {
                             Button(onClick = { updater.download(s.release) }) {
                                 Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Baixar e instalar")
+                                Text(tr("Baixar e instalar", "Descargar e instalar", "Download and install"))
                             }
                         }
-                        TextButton(onClick = { runCatching { uri.openUri(s.release.pageUrl) } }) { Text("Ver no GitHub") }
+                        TextButton(onClick = { runCatching { uri.openUri(s.release.pageUrl) } }) { Text(tr("Ver no GitHub", "Ver en GitHub", "View on GitHub")) }
                     }
                 }
                 is Updater.State.Downloading -> {
-                    Header(Icons.Rounded.CloudDownload, "Baixando ${s.release.version}…", s.progress?.let { Format.percent(it) } ?: "Iniciando…")
+                    Header(Icons.Rounded.CloudDownload, tr("Baixando ${s.release.version}…", "Descargando ${s.release.version}…", "Downloading ${s.release.version}…"), s.progress?.let { Format.percent(it) } ?: tr("Iniciando…", "Iniciando…", "Starting…"))
                     GoldProgressBar(s.progress ?: 0f, indeterminate = s.progress == null)
-                    TextButton(onClick = { updater.cancel() }) { Text("Cancelar") }
+                    TextButton(onClick = { updater.cancel() }) { Text(tr("Cancelar", "Cancelar", "Cancel")) }
                 }
                 is Updater.State.Ready -> {
                     val desktop = s.file.name.endsWith(".exe", true) || s.file.name.endsWith(".msi", true)
                     Header(
                         if (desktop) Icons.Rounded.InstallDesktop else Icons.Rounded.InstallMobile,
-                        "Pronto para instalar ${s.release.version}",
-                        if (desktop) "O launcher fecha e o instalador assume" else "APK verificado (assinatura e integridade)",
+                        tr("Pronto para instalar ${s.release.version}", "Listo para instalar ${s.release.version}", "Ready to install ${s.release.version}"),
+                        if (desktop) tr("O launcher fecha e o instalador assume", "El launcher se cierra y el instalador toma el control", "The launcher closes and the installer takes over") else tr("APK verificado (assinatura e integridade)", "APK verificado (firma e integridad)", "APK verified (signature and integrity)"),
                     )
                     if (!updater.canInstall()) {
-                        Text("Permita que o Age of Nostalgia instale apps para concluir a atualização.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Permita que o Age of Nostalgia instale apps para concluir a atualização.", "Permite que Age of Nostalgia instale apps para completar la actualización.", "Allow Age of Nostalgia to install apps to finish the update."), style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { updater.requestInstallPermission() }) { Text("Permitir") }
-                            OutlinedButton(onClick = { updater.install(s.file) }) { Text("Instalar") }
+                            Button(onClick = { updater.requestInstallPermission() }) { Text(tr("Permitir", "Permitir", "Allow")) }
+                            OutlinedButton(onClick = { updater.install(s.file) }) { Text(tr("Instalar", "Instalar", "Install")) }
                         }
                     } else {
                         Button(onClick = { updater.install(s.file) }) {
                             Icon(if (desktop) Icons.Rounded.InstallDesktop else Icons.Rounded.InstallMobile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Instalar agora")
+                            Text(tr("Instalar agora", "Instalar ahora", "Install now"))
                         }
                     }
                 }
                 is Updater.State.Failed -> {
-                    Header(Icons.Rounded.ErrorOutline, "Não foi possível atualizar", s.message)
-                    Button(onClick = { s.release?.let { updater.download(it) } ?: updater.check() }) { Text("Tentar de novo") }
+                    Header(Icons.Rounded.ErrorOutline, tr("Não foi possível atualizar", "No se pudo actualizar", "Could not update"), s.message)
+                    Button(onClick = { s.release?.let { updater.download(it) } ?: updater.check() }) { Text(tr("Tentar de novo", "Intentar de nuevo", "Try again")) }
                 }
             }
         }

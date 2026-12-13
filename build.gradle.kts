@@ -17,7 +17,7 @@ plugins {
 }
 
 // Versão única do projeto (desktop e Android). Sobrescreva com -Pnostalgia.version=1.2.3
-val nostalgiaVersion: String = providers.gradleProperty("nostalgia.version").orElse("1.2.1").get()
+val nostalgiaVersion: String = providers.gradleProperty("nostalgia.version").orElse("1.3.0").get()
 allprojects {
     extra["nostalgiaVersion"] = nostalgiaVersion
 }

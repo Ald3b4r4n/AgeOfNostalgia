@@ -19,9 +19,12 @@ import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import io.github.ald3b4r4n.nostalgia.core.Settings
+import java.io.File
 import org.libsdl.app.SDLActivity
 import kotlin.math.abs
 import kotlin.system.exitProcess
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 /**
  * O jogo: a atividade do SDL rodando o motor (libmain.so) sobre a libSDL2.so.
@@ -44,6 +47,7 @@ class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Settings(File(filesDir, "launcher.properties")) // idioma do launcher neste processo
         intent?.getStringExtra(EXTRA_SCALE)?.let { runCatching { nativeSetenv("NOSTALGIA_UPSCALE", it) } }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
@@ -103,7 +107,7 @@ class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
                 setStroke((2 * density).toInt(), Color.rgb(224, 176, 84))
             }
             alpha = 0.85f
-            contentDescription = "Menu rápido"
+            contentDescription = tr("Menu rápido", "Menú rápido", "Quick menu")
         }
         val params = FrameLayout.LayoutParams(size, size).apply {
             leftMargin = (12 * density).toInt()
@@ -139,9 +143,9 @@ class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
 
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 2, 0, "Painel de cheats")
-        menu.menu.add(0, 1, 1, "Teclado")
-        menu.menu.add(0, 3, 3, "Esc (fechar menus e chat)")
+        menu.menu.add(0, 2, 0, tr("Painel de cheats", "Panel de trucos", "Cheat panel"))
+        menu.menu.add(0, 1, 1, tr("Teclado", "Teclado", "Keyboard"))
+        menu.menu.add(0, 3, 3, tr("Esc (fechar menus e chat)", "Esc (cerrar menús y chat)", "Esc (close menus and chat)"))
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> toggleKeyboard()

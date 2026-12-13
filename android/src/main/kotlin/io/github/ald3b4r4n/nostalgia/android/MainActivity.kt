@@ -45,6 +45,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openaok.game.GameActivity
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 class MainActivity : ComponentActivity() {
 
@@ -62,8 +63,8 @@ class MainActivity : ComponentActivity() {
         override val settings by lazy { Settings(File(filesDir, "launcher.properties")) }
         override val saves by lazy { SaveManager(files.saveDir) }
         override val dataState: StateFlow<DataState> = this@MainActivity.dataState
-        override val importSources = listOf(
-            ImportSource("disc", "Escolher imagem do CD", ".iso, .bin, .b6i, .img, .mdf"),
+        override val importSources get() = listOf(
+            ImportSource("disc", tr("Escolher imagem do CD", "Elegir imagen del CD", "Choose CD image"), ".iso, .bin, .b6i, .img, .mdf"),
         )
 
         override fun startImport(sourceId: String) {
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        platform.settings // carrega o idioma escolhido antes dos textos de estado
         refresh()
         setContent {
             val scope = rememberCoroutineScope()
@@ -145,7 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startPrep(uri: Uri) {
-        files.writeStatus(GameFiles.Status.RUNNING, null, "Preparando", "Iniciando…")
+        files.writeStatus(GameFiles.Status.RUNNING, null, tr("Preparando", "Preparando", "Preparing"), tr("Iniciando…", "Iniciando…", "Starting…"))
         PrepService.start(this, uri)
         refresh()
     }
@@ -160,7 +162,7 @@ class MainActivity : ComponentActivity() {
             }
             status?.status == GameFiles.Status.FAILED -> dataState.value = DataState.Failed(status.title, status.detail)
             files.isReady() -> lifecycleScope.launch(Dispatchers.IO) {
-                dataState.value = DataState.Ready(GameLayout.size(files.gameDir), "Memória interna do app")
+                dataState.value = DataState.Ready(GameLayout.size(files.gameDir), tr("Memória interna do app", "Memoria interna de la app", "App internal storage"))
             }
             else -> dataState.value = DataState.Missing
         }
@@ -183,7 +185,7 @@ class MainActivity : ComponentActivity() {
                 // O processo do preparo morreu sem avisar (falta de memória, sistema)?
                 grace = if (prepAlive()) 0 else grace + 1
                 if (grace > 10) {
-                    files.writeStatus(GameFiles.Status.FAILED, 0f, "O preparo foi interrompido pelo sistema. Tente de novo.", "")
+                    files.writeStatus(GameFiles.Status.FAILED, 0f, tr("O preparo foi interrompido pelo sistema. Tente de novo.", "El sistema interrumpió la preparación. Inténtalo de nuevo.", "The system interrupted the setup. Try again."), "")
                     refresh()
                     break
                 }
@@ -205,16 +207,16 @@ class MainActivity : ComponentActivity() {
     private fun verifyApk(apk: File) {
         val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val archive = packageManager.getPackageArchiveInfo(apk.path, flags)
-            ?: run { apk.delete(); throw IOException("O arquivo baixado não é um APK válido") }
+            ?: run { apk.delete(); throw IOException(tr("O arquivo baixado não é um APK válido", "El archivo descargado no es un APK válido", "The downloaded file is not a valid APK")) }
         if (archive.packageName != packageName) {
             apk.delete()
-            throw IOException("O APK é de outro aplicativo")
+            throw IOException(tr("O APK é de outro aplicativo", "El APK es de otra aplicación", "The APK belongs to another app"))
         }
         val a = signatures(archive)
         val b = signatures(packageManager.getPackageInfo(packageName, flags))
         if (a.isNotEmpty() && b.isNotEmpty() && a != b) {
             apk.delete()
-            throw IOException("Assinatura diferente da instalada: atualização recusada")
+            throw IOException(tr("Assinatura diferente da instalada: atualização recusada", "Firma distinta de la instalada: actualización rechazada", "Signature differs from the installed one: update refused"))
         }
     }
 

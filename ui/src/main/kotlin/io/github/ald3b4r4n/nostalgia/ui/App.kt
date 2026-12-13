@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,10 @@ import io.github.ald3b4r4n.nostalgia.ui.theme.NostalgiaTheme
 @Composable
 fun NostalgiaApp(state: AppState) {
     val dark by state.dark.collectAsState()
+    // Trocar o idioma recompõe tudo: os textos vêm de tr(), lido na composição.
+    val language by state.language.collectAsState()
     CompositionLocalProvider(LocalPlatform provides state.platform) {
+    key(language) {
     NostalgiaTheme(dark) {
         val screen by state.screen.collectAsState()
         val message by state.message.collectAsState()
@@ -119,6 +123,7 @@ fun NostalgiaApp(state: AppState) {
             }
         }
     }
+}
 }
 }
 

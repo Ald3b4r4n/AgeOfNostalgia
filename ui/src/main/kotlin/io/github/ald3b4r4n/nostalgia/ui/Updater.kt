@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 const val GITHUB_REPO = "Ald3b4r4n/AgeOfNostalgia"
 
@@ -52,7 +53,7 @@ class Updater(private val platform: Platform, private val scope: CoroutineScope)
             val current = SemVer.parse(currentVersion)
             _state.value = when {
                 release == null -> if (silent) State.Idle else State.Failed(
-                    if (result.isFailure) "Sem conexão com o GitHub" else "Nenhuma release publicada ainda",
+                    if (result.isFailure) tr("Sem conexão com o GitHub", "Sin conexión con GitHub", "No connection to GitHub") else tr("Nenhuma release publicada ainda", "Todavía no hay ninguna versión publicada", "No release published yet"),
                 )
                 current != null && release.version > current -> State.Available(release, platform.pickUpdateAsset(release))
                 else -> if (silent) State.Idle else State.UpToDate(release.version.toString())
@@ -62,7 +63,7 @@ class Updater(private val platform: Platform, private val scope: CoroutineScope)
 
     fun download(release: ReleaseInfo) {
         val asset = platform.pickUpdateAsset(release) ?: run {
-            _state.value = State.Failed("A release não tem pacote para este sistema", release)
+            _state.value = State.Failed(tr("A release não tem pacote para este sistema", "La versión no tiene paquete para este sistema", "This release has no package for this system"), release)
             return
         }
         job?.cancel()
@@ -84,7 +85,7 @@ class Updater(private val platform: Platform, private val scope: CoroutineScope)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _state.value = State.Failed(e.message ?: "Falha no download", release)
+                _state.value = State.Failed(e.message ?: tr("Falha no download", "Error en la descarga", "Download failed"), release)
             }
         }
     }
@@ -97,7 +98,7 @@ class Updater(private val platform: Platform, private val scope: CoroutineScope)
 
     fun install(file: File) {
         runCatching { platform.installUpdate(file) }.onFailure {
-            _state.value = State.Failed(it.message ?: "Não foi possível abrir o instalador")
+            _state.value = State.Failed(it.message ?: tr("Não foi possível abrir o instalador", "No se pudo abrir el instalador", "Could not open the installer"))
         }
     }
 

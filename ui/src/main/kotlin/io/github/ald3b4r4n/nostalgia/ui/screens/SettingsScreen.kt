@@ -17,12 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.ald3b4r4n.nostalgia.core.ImageFilter
 import io.github.ald3b4r4n.nostalgia.core.LaunchOptions
+import io.github.ald3b4r4n.nostalgia.core.Language
 import io.github.ald3b4r4n.nostalgia.ui.AppState
 import io.github.ald3b4r4n.nostalgia.ui.components.ChoiceChips
 import io.github.ald3b4r4n.nostalgia.ui.components.NostalgiaCard
 import io.github.ald3b4r4n.nostalgia.ui.components.SectionTitle
 import io.github.ald3b4r4n.nostalgia.ui.components.SwitchRow
 import io.github.ald3b4r4n.nostalgia.ui.theme.Brand
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 @Composable
 fun SettingsScreen(state: AppState) {
@@ -30,62 +32,63 @@ fun SettingsScreen(state: AppState) {
     val filter by state.filter.collectAsState()
     val dark by state.dark.collectAsState()
     val auto by state.autoUpdate.collectAsState()
+    val language by state.language.collectAsState()
     val desktop = state.platform.isDesktop
     Page {
-        SectionTitle("Imagem")
+        SectionTitle(tr("Imagem", "Imagen", "Image"))
         NostalgiaCard(Modifier.fillMaxWidth()) {
-            ChoiceChips("Ampliação da imagem", ImageFilter.entries.map { it to it.label }, filter) { state.setFilter(it) }
+            ChoiceChips(tr("Ampliação da imagem", "Ampliación de la imagen", "Image scaling"), ImageFilter.entries.map { it to it.label }, filter) { state.setFilter(it) }
             Text(
                 filter.description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 18.dp),
             )
-            ChoiceChips("Resolução da interface", LaunchOptions.RESOLUTIONS.map { it to it.replace("x", " × ") }, o.resolution) { v ->
+            ChoiceChips(tr("Resolução da interface", "Resolución de la interfaz", "Interface resolution"), LaunchOptions.RESOLUTIONS.map { it to it.replace("x", " × ") }, o.resolution) { v ->
                 state.updateOptions { it.copy(resolution = v) }
             }
-            SwitchRow("Tela larga", "A interface ocupa a tela inteira, sem faixas pretas (16:9 e mais largas).", o.widescreen) { v ->
+            SwitchRow(tr("Tela larga", "Pantalla panorámica", "Widescreen"), tr("A interface ocupa a tela inteira, sem faixas pretas (16:9 e mais largas).", "La interfaz ocupa toda la pantalla, sin franjas negras (16:9 y más anchas).", "The interface fills the whole screen, with no black bars (16:9 and wider)."), o.widescreen) { v ->
                 state.updateOptions { it.copy(widescreen = v) }
             }
             if (desktop) {
-                SwitchRow("Tela cheia", "Desligado, o jogo abre numa janela.", o.fullscreen) { v -> state.updateOptions { it.copy(fullscreen = v) } }
+                SwitchRow(tr("Tela cheia", "Pantalla completa", "Fullscreen"), tr("Desligado, o jogo abre numa janela.", "Desactivado, el juego se abre en una ventana.", "When off, the game opens in a window."), o.fullscreen) { v -> state.updateOptions { it.copy(fullscreen = v) } }
             }
-            SwitchRow("Sincronia vertical (V-Sync)", "Evita cortes na imagem; desligue para menor latência.", o.vsync) { v ->
+            SwitchRow(tr("Sincronia vertical (V-Sync)", "Sincronización vertical (V-Sync)", "Vertical sync (V-Sync)"), tr("Evita cortes na imagem; desligue para menor latência.", "Evita cortes en la imagen; desactívalo para menos latencia.", "Prevents tearing; turn off for lower latency."), o.vsync) { v ->
                 state.updateOptions { it.copy(vsync = v) }
             }
-            SwitchRow("Mostrar FPS", "Quadros por segundo abaixo da barra superior.", o.showFps) { v -> state.updateOptions { it.copy(showFps = v) } }
-            SwitchRow("Sem som", "Inicia o jogo sem dispositivo de áudio.", o.mute) { v -> state.updateOptions { it.copy(mute = v) } }
+            SwitchRow(tr("Mostrar FPS", "Mostrar FPS", "Show FPS"), tr("Quadros por segundo abaixo da barra superior.", "Fotogramas por segundo bajo la barra superior.", "Frames per second below the top bar."), o.showFps) { v -> state.updateOptions { it.copy(showFps = v) } }
+            SwitchRow(tr("Sem som", "Sin sonido", "No sound"), tr("Inicia o jogo sem dispositivo de áudio.", "Inicia el juego sin dispositivo de audio.", "Starts the game with no audio device."), o.mute) { v -> state.updateOptions { it.copy(mute = v) } }
         }
         Text(
-            "Zoom: roda do mouse ou pinça com dois dedos. Tamanho da barra, do painel e do texto (100% a 200%) " +
-                "ficam em Opções, dentro do jogo.",
+            tr("Zoom: roda do mouse ou pinça com dois dedos. Tamanho da barra, do painel e do texto (100% a 200%) ", "Zoom: rueda del ratón o pellizco con dos dedos. El tamaño de la barra, del panel y del texto (100% a 200%) ", "Zoom: mouse wheel or two-finger pinch. The size of the bar, panel and text (100% to 200%) ") +
+                tr("ficam em Opções, dentro do jogo.", "está en Opciones, dentro del juego.", "is set in Options, inside the game."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        SectionTitle("Controles")
+        SectionTitle(tr("Controles", "Controles", "Controls"))
         NostalgiaCard(Modifier.fillMaxWidth()) {
             val rows = if (desktop) {
                 listOf(
-                    "Clique esquerdo" to "Selecionar; arrastar desenha a caixa de seleção",
-                    "Clique direito" to "Dar ordens (mover, atacar, coletar)",
-                    "Roda do mouse" to "Zoom; Ctrl + roda: atalhos originais",
-                    "Setas / bordas da tela" to "Rolar o mapa",
-                    "Enter" to "Chat e cheats",
-                    "Esc" to "Fecha menus e o chat",
-                    "Botão Menu (barra superior)" to "Salvar, carregar, opções e sair",
+                    tr("Clique esquerdo", "Clic izquierdo", "Left click") to tr("Selecionar; arrastar desenha a caixa de seleção", "Seleccionar; arrastrar dibuja el cuadro de selección", "Select; dragging draws the selection box"),
+                    tr("Clique direito", "Clic derecho", "Right click") to tr("Dar ordens (mover, atacar, coletar)", "Dar órdenes (mover, atacar, recolectar)", "Give orders (move, attack, gather)"),
+                    tr("Roda do mouse", "Rueda del ratón", "Mouse wheel") to tr("Zoom; Ctrl + roda: atalhos originais", "Zoom; Ctrl + rueda: atajos originales", "Zoom; Ctrl + wheel: original shortcuts"),
+                    tr("Setas / bordas da tela", "Flechas / bordes de la pantalla", "Arrows / screen edges") to tr("Rolar o mapa", "Desplazar el mapa", "Scroll the map"),
+                    tr("Enter", "Enter", "Enter") to tr("Chat e cheats", "Chat y trucos", "Chat and cheats"),
+                    tr("Esc", "Esc", "Esc") to tr("Fecha menus e o chat", "Cierra los menús y el chat", "Closes menus and chat"),
+                    tr("Botão Menu (barra superior)", "Botón Menú (barra superior)", "Menu button (top bar)") to tr("Salvar, carregar, opções e sair", "Guardar, cargar, opciones y salir", "Save, load, options and quit"),
                 )
             } else {
                 listOf(
-                    "Toque" to "Clique: selecionar, botões, construir",
-                    "Toque e segure" to "Clique direito: dar ordens (o celular vibra)",
-                    "Arrastar um dedo" to "Caixa de seleção; desenhar muralhas",
-                    "Arrastar dois dedos" to "Rolar o mapa",
-                    "Pinça" to "Zoom",
-                    "Voltar" to "Esc: fecha menus e o chat",
-                    "Botão ⚜" to "Menu rápido: cheats, teclado e Esc",
-                    "Botão Menu (barra superior)" to "Salvar, carregar, opções e sair",
-                    "Controle / handheld" to "Analógico move o cursor, A/B são os botões do mouse",
+                    tr("Toque", "Toque", "Tap") to tr("Clique: selecionar, botões, construir", "Clic: seleccionar, botones, construir", "Click: select, buttons, build"),
+                    tr("Toque e segure", "Mantener pulsado", "Tap and hold") to tr("Clique direito: dar ordens (o celular vibra)", "Clic derecho: dar órdenes (el móvil vibra)", "Right click: give orders (the phone vibrates)"),
+                    tr("Arrastar um dedo", "Arrastrar un dedo", "One-finger drag") to tr("Caixa de seleção; desenhar muralhas", "Cuadro de selección; dibujar murallas", "Selection box; draw walls"),
+                    tr("Arrastar dois dedos", "Arrastrar dos dedos", "Two-finger drag") to tr("Rolar o mapa", "Desplazar el mapa", "Scroll the map"),
+                    tr("Pinça", "Pellizco", "Pinch") to "Zoom",
+                    tr("Voltar", "Atrás", "Back") to tr("Esc: fecha menus e o chat", "Esc: cierra los menús y el chat", "Esc: closes menus and chat"),
+                    tr("Botão ⚜", "Botón ⚜", "⚜ button") to tr("Menu rápido: cheats, teclado e Esc", "Menú rápido: trucos, teclado y Esc", "Quick menu: cheats, keyboard and Esc"),
+                    tr("Botão Menu (barra superior)", "Botón Menú (barra superior)", "Menu button (top bar)") to tr("Salvar, carregar, opções e sair", "Guardar, cargar, opciones y salir", "Save, load, options and quit"),
+                    tr("Controle / handheld", "Mando / consola portátil", "Gamepad / handheld") to tr("Analógico move o cursor, A/B são os botões do mouse", "El analógico mueve el cursor, A/B son los botones del ratón", "Stick moves the cursor, A/B are the mouse buttons"),
                 )
             }
             rows.forEachIndexed { i, (gesture, action) ->
@@ -98,10 +101,17 @@ fun SettingsScreen(state: AppState) {
             }
         }
 
-        SectionTitle("Aplicativo")
+        SectionTitle(tr("Aplicativo", "Aplicación", "App"))
         NostalgiaCard(Modifier.fillMaxWidth()) {
-            SwitchRow("Tema escuro", null, dark) { state.setDark(it) }
-            SwitchRow("Procurar atualizações ao abrir", "Consulta as releases do GitHub e avisa quando houver versão nova.", auto) {
+            ChoiceChips(tr("Idioma do launcher", "Idioma del launcher", "Launcher language"), Language.entries.map { it to it.label }, language) { state.setLanguage(it) }
+            Text(
+                tr("O jogo continua no idioma do seu CD.", "El juego sigue en el idioma de tu CD.", "The game stays in the language of your CD."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 18.dp),
+            )
+            SwitchRow(tr("Tema escuro", "Tema oscuro", "Dark theme"), null, dark) { state.setDark(it) }
+            SwitchRow(tr("Procurar atualizações ao abrir", "Buscar actualizaciones al abrir", "Check for updates on startup"), tr("Consulta as releases do GitHub e avisa quando houver versão nova.", "Consulta las versiones de GitHub y avisa cuando haya una nueva.", "Checks GitHub releases and tells you when a new version is out."), auto) {
                 state.setAutoUpdate(it)
             }
         }

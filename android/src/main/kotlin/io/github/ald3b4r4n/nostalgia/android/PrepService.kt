@@ -13,11 +13,13 @@ import android.os.IBinder
 import io.github.ald3b4r4n.nostalgia.core.DiscImage
 import io.github.ald3b4r4n.nostalgia.core.Format
 import io.github.ald3b4r4n.nostalgia.core.GameLayout
+import io.github.ald3b4r4n.nostalgia.core.Settings
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
+import io.github.ald3b4r4n.nostalgia.core.tr
 
 /** Ponte com libnostalgia_prep.so (android/src/main/cpp/prep.cpp). */
 object Prep {
@@ -41,13 +43,14 @@ class PrepService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Settings(File(filesDir, "launcher.properties")) // idioma do launcher neste processo
         startInForeground()
         val uri = intent?.data
         thread(name = "prep") {
             val files = GameFiles(this)
             val code = try {
                 run(files, uri)
-                files.writeStatus(GameFiles.Status.DONE, 1f, "Pronto", "")
+                files.writeStatus(GameFiles.Status.DONE, 1f, tr("Pronto", "Listo", "Done"), "")
                 0
             } catch (e: Throwable) {
                 files.writeStatus(GameFiles.Status.FAILED, 0f, e.message ?: e.javaClass.simpleName, files.log.takeIf { it.isFile }?.readText().orEmpty().takeLast(4000))
@@ -68,16 +71,16 @@ class PrepService : Service() {
         files.markerFile.delete()
 
         if (uri != null) {
-            files.writeStatus(GameFiles.Status.RUNNING, null, "Lendo o CD", "Abrindo a imagem…")
+            files.writeStatus(GameFiles.Status.RUNNING, null, tr("Lendo o CD", "Leyendo el CD", "Reading the CD"), tr("Abrindo a imagem…", "Abriendo la imagen…", "Opening the image…"))
             game.listFiles()?.forEach { if (it.name != "build") it.deleteRecursively() }
             extractDisc(files, uri, cd)
         }
         val missing = GameLayout.missing(cd)
         if (missing.isNotEmpty()) {
-            throw IOException("Este disco não parece ser o Age of Empires II: The Age of Kings (faltam ${missing.joinToString()}).")
+            throw IOException(tr("Este disco não parece ser o Age of Empires II: The Age of Kings (faltam ${missing.joinToString()}).", "Este disco no parece ser Age of Empires II: The Age of Kings (faltan ${missing.joinToString()}).", "This disc does not look like Age of Empires II: The Age of Kings (missing ${missing.joinToString()})."))
         }
 
-        files.writeStatus(GameFiles.Status.RUNNING, 0.42f, "Preparando o jogo", "Instalando as ferramentas de preparo…")
+        files.writeStatus(GameFiles.Status.RUNNING, 0.42f, tr("Preparando o jogo", "Preparando el juego", "Preparing the game"), tr("Instalando as ferramentas de preparo…", "Instalando las herramientas de preparación…", "Installing the setup tools…"))
         installPython(files)
         copyAssets("prep/tools/data", File(game, "tools/data"))
         copyAssets("prep/fonts", File(game, "fonts"))
@@ -87,9 +90,9 @@ class PrepService : Service() {
             "extract_interface", "extract_animation", "extract_slp", "extract_annexes", "generate_annex", "extract_building",
             "extract_blendmasks", "extract_ai", "extract_techtree", "extract_hotkeys", "extract_connections", "Game data ready")
         val labels = mapOf(
-            "unpacking" to "Descompactando o EMPIRES2.CAB", "reading" to "Lendo as regras do jogo (EMPIRES2.DAT)",
-            "extract_language" to "Textos do jogo", "extract_terrain" to "Terrenos", "extract_interface" to "Interface",
-            "extract_slp" to "Sombras dos sprites", "extract_ai" to "Inteligência artificial", "extract_techtree" to "Árvore tecnológica",
+            "unpacking" to tr("Descompactando o EMPIRES2.CAB", "Descomprimiendo EMPIRES2.CAB", "Unpacking EMPIRES2.CAB"), "reading" to tr("Lendo as regras do jogo (EMPIRES2.DAT)", "Leyendo las reglas del juego (EMPIRES2.DAT)", "Reading the game rules (EMPIRES2.DAT)"),
+            "extract_language" to tr("Textos do jogo", "Textos del juego", "Game text"), "extract_terrain" to tr("Terrenos", "Terrenos", "Terrain"), "extract_interface" to tr("Interface", "Interfaz", "Interface"),
+            "extract_slp" to tr("Sombras dos sprites", "Sombras de los sprites", "Sprite shadows"), "extract_ai" to tr("Inteligência artificial", "Inteligencia artificial", "Artificial intelligence"), "extract_techtree" to tr("Árvore tecnológica", "Árbol tecnológico", "Tech tree"),
         )
         var watching = true
         val watcher = thread(name = "prep-log") {
@@ -99,8 +102,8 @@ class PrepService : Service() {
                 val reached = steps.indexOfLast { text.contains(it) }
                 if (reached != last && reached >= 0) {
                     last = reached
-                    val label = steps.take(reached + 1).reversed().firstNotNullOfOrNull { labels[it] } ?: "Convertendo os dados"
-                    files.writeStatus(GameFiles.Status.RUNNING, 0.45f + 0.5f * (reached + 1) / steps.size, "Preparando o jogo", "$label…")
+                    val label = steps.take(reached + 1).reversed().firstNotNullOfOrNull { labels[it] } ?: tr("Convertendo os dados", "Convirtiendo los datos", "Converting the data")
+                    files.writeStatus(GameFiles.Status.RUNNING, 0.45f + 0.5f * (reached + 1) / steps.size, tr("Preparando o jogo", "Preparando el juego", "Preparing the game"), "$label…")
                 }
                 Thread.sleep(300)
             }
@@ -115,10 +118,10 @@ class PrepService : Service() {
         watcher.join()
         val log = runCatching { files.log.readText() }.getOrDefault("")
         if (code != 0 || !log.contains("NOSTALGIA_OK")) {
-            throw IOException("O preparo dos dados falhou (código $code).")
+            throw IOException(tr("O preparo dos dados falhou (código $code).", "La preparación de los datos falló (código $code).", "Data preparation failed (code $code)."))
         }
 
-        files.writeStatus(GameFiles.Status.RUNNING, 0.97f, "Finalizando", "Liberando espaço…")
+        files.writeStatus(GameFiles.Status.RUNNING, 0.97f, tr("Finalizando", "Finalizando", "Finishing"), tr("Liberando espaço…", "Liberando espacio…", "Freeing up space…"))
         GameLayout.prune(cd)
         File(game, "tools").deleteRecursively()
         File(game, "build").deleteRecursively()
@@ -127,14 +130,14 @@ class PrepService : Service() {
     }
 
     private fun extractDisc(files: GameFiles, uri: Uri, cd: File) {
-        val pfd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("Não foi possível abrir o arquivo escolhido")
+        val pfd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException(tr("Não foi possível abrir o arquivo escolhido", "No se pudo abrir el archivo elegido", "Could not open the chosen file"))
         pfd.use {
             // O descritor do arquivo, aberto como um arquivo comum: lê o CD sem copiá-lo.
             val path = File("/proc/self/fd/${pfd.fd}")
             val disc = runCatching { DiscImage.open(path) }.getOrElse { first ->
                 // Provedores que não permitem acesso aleatório (nuvem): copia antes.
                 val copy = File(cacheDir, "disc.img")
-                files.writeStatus(GameFiles.Status.RUNNING, null, "Lendo o CD", "Copiando a imagem…")
+                files.writeStatus(GameFiles.Status.RUNNING, null, tr("Lendo o CD", "Leyendo el CD", "Reading the CD"), tr("Copiando a imagem…", "Copiando la imagen…", "Copying the image…"))
                 contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it, 1 shl 20) } }
                     ?: throw first
                 DiscImage.open(copy)
@@ -142,8 +145,8 @@ class PrepService : Service() {
             disc.use { d ->
                 d.extractAll(cd, include = { GameLayout.wanted(it.path) }) { done, total ->
                     val p = if (total > 0) done.toFloat() / total else 0f
-                    files.writeStatus(GameFiles.Status.RUNNING, 0.4f * p, "Extraindo o CD (${d.volumeId})",
-                        "${Format.bytes(done)} de ${Format.bytes(total)}")
+                    files.writeStatus(GameFiles.Status.RUNNING, 0.4f * p, tr("Extraindo o CD (${d.volumeId})", "Extrayendo el CD (${d.volumeId})", "Extracting the CD (${d.volumeId})"),
+                        tr("${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} de ${Format.bytes(total)}", "${Format.bytes(done)} of ${Format.bytes(total)}"))
                 }
             }
             File(cacheDir, "disc.img").delete()
@@ -182,11 +185,11 @@ class PrepService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Preparo do jogo", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Preparo do jogo", "Preparación del juego", "Game setup"), NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_nostalgia)
-            .setContentTitle("Preparando o Age of Nostalgia")
-            .setContentText("Extraindo e convertendo os arquivos do CD…")
+            .setContentTitle(tr("Preparando o Age of Nostalgia", "Preparando Age of Nostalgia", "Preparing Age of Nostalgia"))
+            .setContentText(tr("Extraindo e convertendo os arquivos do CD…", "Extrayendo y convirtiendo los archivos del CD…", "Extracting and converting the CD files…"))
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {

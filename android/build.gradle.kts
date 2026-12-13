@@ -178,7 +178,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("pt-rBR")
+        localeFilters += listOf("pt-rBR", "es", "en")
         // Os assets já são zip/ttf/py; o padrão ignora alguns nomes que usamos.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
