@@ -1,0 +1,3 @@
+[submodule "engine/openaok"]
+	path = engine/openaok
+	url = https://github.com/Zaydme/openaok.git

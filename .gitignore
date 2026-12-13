@@ -1,0 +1,29 @@
+.gradle/
+.kotlin/
+build/
+**/build/
+.cxx/
+**/.cxx/
+dist/
+local.properties
+*.iml
+.idea/
+.vscode/
+captures/
+.DS_Store
+hs_err_pid*.log
+replay_pid*.log
+.claude/
+# Assinatura do APK: nunca versionar
+keystore/
+keystore.properties
+*.jks
+*.keystore
+# Arquivos do jogo: nunca versionar (cada usuário usa a própria cópia)
+original_game_1999/
+OpenAoK-data/
+*.b6i
+*.b6t
+*.bin
+*.cue
+*.iso
