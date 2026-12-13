@@ -5,3 +5,5 @@ gradlew text eol=lf
 *.png binary
 *.ico binary
 *.jar binary
+# Os patches do motor ficam como estão (LF), senão o git apply não os aplica.
+engine/patches/*.patch -text

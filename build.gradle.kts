@@ -41,7 +41,7 @@ tasks.register("patchEngine") {
         File(out, ".git").delete()
         for (patch in patches.files.sortedBy { it.name }) {
             // Sem procurar um repositório acima da cópia (o do projeto).
-            val process = ProcessBuilder("git", "apply", "--whitespace=nowarn", patch.absolutePath)
+            val process = ProcessBuilder("git", "apply", "--whitespace=nowarn", "--ignore-whitespace", patch.absolutePath)
                 .directory(out).redirectErrorStream(true)
                 .apply { environment()["GIT_CEILING_DIRECTORIES"] = out.parentFile.absolutePath }
                 .start()
