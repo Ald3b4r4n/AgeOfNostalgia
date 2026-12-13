@@ -34,7 +34,7 @@ fun SettingsScreen(state: AppState) {
     Page {
         SectionTitle("Imagem")
         NostalgiaCard(Modifier.fillMaxWidth()) {
-            ChoiceChips("Filtro dos gráficos no zoom", ImageFilter.entries.map { it to it.label }, filter) { state.setFilter(it) }
+            ChoiceChips("Ampliação da imagem", ImageFilter.entries.map { it to it.label }, filter) { state.setFilter(it) }
             Text(
                 filter.description,
                 style = MaterialTheme.typography.bodySmall,

@@ -3,6 +3,15 @@
 Todas as versões publicadas do Age of Nostalgia. Cada build vai para o GitHub Releases
 (Android e Windows).
 
+## [1.1.0] - 2026-12-13
+
+- Painel de cheats dentro do jogo (F11, Menu › Cheats ou o botão ⚜ no Android): muda o jogo na hora, sem digitar códigos. Chaves de recursos infinitos, modo deus, golpe fatal, construir e treinar na hora, sem limite de população, mapa revelado e comandar animais; ações de +10.000 recursos, avançar de idade, pesquisar tudo, curar tudo, Cobra, Sabotador, destruir os inimigos e vencer.
+- A câmera segue o mouse nas bordas da tela também no modo janela (o mouse fica preso à janela durante a partida).
+- Corrigidas as linhas em quadrado no terreno: o filtro de imagem agora só escolhe como a imagem pronta é ampliada (Nítido, Suave ou Automático).
+- Android: corrigida a falha "O preparo dos dados falhou (código 0)" ao importar o CD.
+- Windows: o motor é compilado pelo próprio projeto, com as mudanças do Age of Nostalgia; corrigido um travamento ao fechar o jogo.
+- Nova identidade visual do launcher: ilustração do castelo, botões dourados, barra lateral com o cavaleiro e cartões ilustrados.
+
 ## [1.0.0] - 2026-12-13
 
 Primeira versão.

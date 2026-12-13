@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(AgeOfNostalgia C CXX)
 
 # Duas bibliotecas:
-#  - libmain.so: o motor OpenAoK (engine/openaok/src, sem alterações), que o
+#  - libmain.so: o motor OpenAoK (engine/openaok com engine/patches), que o
 #    SDLActivity carrega e cujo SDL_main executa, sobre libSDL2.so e FreeType;
 #  - libnostalgia_prep.so: o preparo dos dados no próprio celular. Roda o Python
 #    embutido (os scripts do OpenAoK), extrai o EMPIRES2.CAB com a libmspack e lê

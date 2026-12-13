@@ -13,6 +13,8 @@ val nostalgiaVersionCode = nostalgiaVersion.split('.').map { it.takeWhile(Char::
     .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
 
 val engineDir = rootProject.file("engine/openaok")
+// O motor compilado: a cópia com os patches do Age of Nostalgia (tarefa :patchEngine).
+val patchedEngineDir = rootProject.layout.buildDirectory.dir("engine/openaok").get().asFile
 // Versão dos dados que este motor lê (a mesma do prepare_data.py do OpenAoK).
 val dataVersion = Regex("(?m)^STAMP_VERSION = (\\d+)")
     .find(engineDir.resolve("tools/data/prepare_data.py").readText())!!.groupValues[1]
@@ -160,7 +162,7 @@ android {
             cmake {
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
-                    "-DENGINE_DIR=${engineDir.absolutePath.replace('\\', '/')}",
+                    "-DENGINE_DIR=${patchedEngineDir.absolutePath.replace('\\', '/')}",
                     "-DDEPS_DIR=${depsDir.get().dir("src").asFile.absolutePath.replace('\\', '/')}",
                     "-DPYTHON_VERSION=$pythonVersion",
                 )
@@ -249,7 +251,7 @@ base {
 }
 
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach {
-    dependsOn(extractDeps)
+    dependsOn(extractDeps, ":patchEngine")
 }
 tasks.matching { it.name.startsWith("compile") || it.name.startsWith("merge") || it.name.startsWith("generate") || it.name.startsWith("lint") }.configureEach {
     if (name != "generateVersion") dependsOn(sdlJava, prepAssets, pythonJniLibs)

@@ -113,10 +113,14 @@ data class LaunchOptions(
  * Filtro dos gráficos ao dar zoom (dica SDL_RENDER_SCALE_QUALITY do SDL). O quadro final
  * o motor já escala sozinho: sem filtro em escala inteira, bilinear nas demais.
  */
+/**
+ * Como a imagem pronta do jogo é ampliada até a tela (NOSTALGIA_UPSCALE no motor).
+ * Só o último passo: o terreno e os sprites mantêm o filtro do próprio motor.
+ */
 enum class ImageFilter(val hint: String, val label: String, val description: String) {
-    SHARP("nearest", "Nítido (pixel art)", "Ao dar zoom, os sprites ficam com pixels quadrados e nítidos."),
-    SMOOTH("linear", "Suave (bilinear)", "Ao dar zoom, os sprites são suavizados."),
-    BEST("best", "Alta qualidade", "O melhor filtro que a GPU oferecer (anisotrópico quando houver)."),
+    SHARP("sharp", "Nítido (pixel art)", "Pixels quadrados e nítidos, como num monitor CRT de época."),
+    SMOOTH("smooth", "Suave (bilinear)", "A imagem ampliada é suavizada, sem serrilhado."),
+    BEST("auto", "Automático", "Nítido quando a tela é múltipla exata da resolução do jogo; suave nas demais."),
 }
 
 /** Configurações do launcher, guardadas num arquivo .properties. */

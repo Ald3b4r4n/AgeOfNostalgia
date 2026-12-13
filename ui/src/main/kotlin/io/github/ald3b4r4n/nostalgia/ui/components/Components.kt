@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -32,6 +35,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +44,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.ald3b4r4n.nostalgia.ui.Platform
 import io.github.ald3b4r4n.nostalgia.ui.theme.Brand
 import io.github.ald3b4r4n.nostalgia.ui.theme.LocalNostalgiaColors
 
@@ -143,10 +152,42 @@ fun GoldProgressBar(progress: Float, modifier: Modifier = Modifier, indeterminat
  * Desenho original, feito com formas simples, igual ao ícone do aplicativo.
  */
 @Composable
-fun Emblem(size: Dp, modifier: Modifier = Modifier) {
+fun Emblem(size: Dp, modifier: Modifier = Modifier, laurel: Boolean = false) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
+        if (laurel) {
+            // Coroa de louros: dois ramos dourados em arco, do pé às laterais do escudo.
+            val leaf = Brush.linearGradient(listOf(Brand.GoldLight, Brand.GoldDark))
+            for (side in listOf(-1f, 1f)) {
+                // O caule: um arco fino do pé até a lateral.
+                val stem = Path()
+                for (i in 0..20) {
+                    val a = Math.toRadians((165.0 - 125.0 * i / 20.0) * side)
+                    val x = w / 2f + (kotlin.math.sin(a) * w * 0.44f).toFloat()
+                    val y = h * 0.52f - (kotlin.math.cos(a) * w * 0.44f).toFloat()
+                    if (i == 0) stem.moveTo(x, y) else stem.lineTo(x, y)
+                }
+                drawPath(stem, Brand.GoldDark, style = Stroke(w * 0.012f))
+                // As folhas, aos pares, apontando para cima ao longo do caule.
+                for (i in 0 until 8) {
+                    val deg = (160.0 - 15.5 * i) * side
+                    val a = Math.toRadians(deg)
+                    val cx = w / 2f + (kotlin.math.sin(a) * w * 0.44f).toFloat()
+                    val cy = h * 0.52f - (kotlin.math.cos(a) * w * 0.44f).toFloat()
+                    val lw = w * 0.11f
+                    val lh = w * 0.035f
+                    for (out in listOf(1f, -1f)) {
+                        val tilt = (-deg + 90.0 * side + 35.0 * out * side).toFloat()
+                        val off = Offset(cx + out * w * 0.025f * kotlin.math.cos(a).toFloat() * side, cy + out * w * 0.025f * kotlin.math.sin(a).toFloat())
+                        rotate(tilt, off) {
+                            drawOval(leaf, Offset(off.x - lw / 2, off.y - lh / 2), Size(lw, lh))
+                        }
+                    }
+                }
+            }
+        }
+        scale(if (laurel) 0.8f else 1f, Offset(w / 2f, h / 2f)) {
         fun shield(inset: Float) = Path().apply {
             val l = w * 0.14f + inset
             val r = w * 0.86f - inset
@@ -196,5 +237,94 @@ fun Emblem(size: Dp, modifier: Modifier = Modifier) {
         }
         drawPath(crown, gold)
         drawCircle(Brand.Crimson, w * 0.022f, Offset(w * 0.5f, h * 0.255f))
+        }
     }
 }
+
+/** Medalhão dourado com um ícone, para os cartões sem ilustração. */
+@Composable
+fun GoldMedallion(icon: ImageVector, size: Dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0xFF26407A), Color(0xFF0E1530))))
+            .border(2.dp, Brand.gold, CircleShape)
+            .padding(4.dp)
+            .border(1.dp, Brand.Gold.copy(alpha = 0.35f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Brand.Gold, modifier = Modifier.size(size * 0.5f)) }
+}
+
+/** Botão principal dourado, com moldura e brilho, como os do jogo. */
+@Composable
+fun GoldButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val alpha = if (enabled) 1f else 0.45f
+    Box(
+        modifier
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Brand.GoldLight, Brand.Gold, Brand.GoldDark)), alpha = alpha)
+            .border(2.dp, Brush.verticalGradient(listOf(Color(0xFFFFF1C4), Color(0xFF6B4A12))), shape)
+            .padding(3.dp)
+            .border(1.dp, Color(0xFF7A5414).copy(alpha = 0.7f * alpha), RoundedCornerShape(9.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 26.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, null, tint = Color(0xFF2A1C00).copy(alpha = alpha), modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color(0xFF2A1C00).copy(alpha = alpha),
+            )
+        }
+    }
+}
+
+/** Botão secundário com contorno dourado. */
+@Composable
+fun GoldOutlineButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val alpha = if (enabled) 1f else 0.45f
+    Row(
+        modifier
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(Color(0xFF0B1020).copy(alpha = 0.55f))
+            .border(1.5.dp, Brand.gold, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = Brand.GoldLight.copy(alpha = alpha), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleSmall, color = Brand.GoldLight.copy(alpha = alpha))
+    }
+}
+
+/** Uma ilustração do launcher (assets no Android, recursos no Windows), lembrada entre recomposições. */
+@Composable
+fun rememberArt(name: String): ImageBitmap? {
+    val platform = LocalPlatform.current
+    return remember(name) { platform?.imageResource(name) }
+}
+
+val LocalPlatform = staticCompositionLocalOf<Platform?> { null }

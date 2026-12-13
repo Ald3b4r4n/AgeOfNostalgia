@@ -1,0 +1,698 @@
+diff --git a/src/ecs/Cheats.cpp b/src/ecs/Cheats.cpp
+index c96b661..f0f45d4 100644
+--- a/src/ecs/Cheats.cpp
++++ b/src/ecs/Cheats.cpp
+@@ -4,6 +4,9 @@
+ #include <string>
+ 
+ #include "core/ConfigManager.h"
++#include "core/Rules.h"
++#include "ecs/Techs.h"
++#include "ecs/components/Health.h"
+ #include "core/GameSetup.h"
+ #include "ecs/Buildings.h"
+ #include "ecs/Combat.h"
+@@ -81,9 +84,78 @@ void Gift(entt::registry& registry, const Physics::Grid& grid, Core::PlayerId pl
+     }
+ }
+ 
++// The panel's switches, a bit per seat. Not part of a saved game: they are
++// off again when one is loaded, as a trainer's would be.
++struct Panel {
++    bool offline = false;
++    uint16_t infinite = 0, god = 0, one_hit = 0, no_population = 0;
++};
++Panel g_panel;
++
++bool Has(uint16_t bits, Core::PlayerId player) { return player > 0 && (bits & Bit(player)) != 0; }
++
++// Every technology the player's buildings offer, until none is left.
++void ResearchEverything(entt::registry& registry, Core::PlayerId player) {
++    const auto& techs = Core::Rules::Get().techs;
++    for (bool progressed = true; progressed;) {
++        progressed = false;
++        for (int id = 0; id < static_cast<int>(techs.size()); ++id) {
++            if (!techs[static_cast<size_t>(id)].valid || techs[static_cast<size_t>(id)].location < 0) continue;
++            if (!Techs::Available(registry, player, id)) continue;
++            Techs::Complete(registry, player, id);
++            progressed = true;
++        }
++    }
++}
++
++bool ApplyPanel(entt::registry& registry, Core::PlayerId player, int code) {
++    Players::Player* me = Players::Find(registry, player);
++    if (me == nullptr) return false;
++    switch (code) {
++    case kPanelInfinite: g_panel.infinite ^= Bit(player); break;
++    case kPanelGod: g_panel.god ^= Bit(player); break;
++    case kPanelOneHit: g_panel.one_hit ^= Bit(player); break;
++    case kPanelNoPopulation: g_panel.no_population ^= Bit(player); break;
++    case kPanelRich:
++        for (auto type : {Core::ResourceType::Food, Core::ResourceType::Wood, Core::ResourceType::Gold,
++                          Core::ResourceType::Stone}) {
++            Players::AddStock(*me, type, 10000);
++        }
++        break;
++    case kPanelAge: {
++        const int next = Techs::AgeTech(registry, player, Techs::Age(registry, player) + 1);
++        if (next < 0 || Techs::Researched(registry, player, next)) return false;
++        Techs::Complete(registry, player, next);
++        break;
++    }
++    case kPanelAllTechs: ResearchEverything(registry, player); break;
++    case kPanelHeal: {
++        auto view = registry.view<Components::Health, const Components::Owner>();
++        for (auto e : view) {
++            if (view.get<const Components::Owner>(e).player_id != player) continue;
++            auto& health = view.get<Components::Health>(e);
++            if (health.current_hp > 0) health.current_hp = health.max_hp;
++        }
++        break;
++    }
++    case kPanelReveal: {
++        // Both on, or both off, whatever each was.
++        const bool on = !(ExploresAll(registry, player) && SeesAll(registry, player));
++        if (ExploresAll(registry, player) != on) Vision::ToggleExploreAll(registry, player);
++        if (SeesAll(registry, player) != on) Vision::ToggleSeeAll(registry, player);
++        break;
++    }
++    default: return false;
++    }
++    return true;
++}
++
+ bool Allowed(const entt::registry& registry) {
++    // Age of Nostalgia: a game with nobody else in it allows them always (the
++    // panel's buttons are the original codes too); a networked one, only
++    // when its lobby did.
+     const auto* setup = registry.ctx().find<Core::GameSetup>();
+-    return setup != nullptr && setup->cheats;
++    return setup != nullptr && (setup->cheats || g_panel.offline);
+ }
+ 
+ bool Active(const entt::registry& registry, Core::PlayerId player) {
+@@ -115,6 +187,9 @@ int Recognise(std::string_view chat) {
+ }
+ 
+ bool Apply(entt::registry& registry, Physics::Grid& grid, Core::PlayerId player, int code) {
++    if (code >= kPanelInfinite) {
++        return g_panel.offline && Active(registry, player) && ApplyPanel(registry, player, code);
++    }
+     if (!Allowed(registry) || !Active(registry, player)) return false;
+     Players::Player* me = Players::Find(registry, player);
+     if (me == nullptr) return false;
+@@ -164,4 +239,21 @@ bool CommandsNature(const entt::registry& registry, Core::PlayerId player) {
+     return t != nullptr && (t->nature & Bit(player)) != 0;
+ }
+ 
++void NewGame(bool offline) { g_panel = Panel{offline}; }
++bool Offline() { return g_panel.offline; }
++bool Infinite(Core::PlayerId player) { return Has(g_panel.infinite, player); }
++bool God(Core::PlayerId player) { return Has(g_panel.god, player); }
++bool OneHit(Core::PlayerId player) { return Has(g_panel.one_hit, player); }
++bool NoPopulation(Core::PlayerId player) { return Has(g_panel.no_population, player); }
++
++bool ExploresAll(const entt::registry& registry, Core::PlayerId player) {
++    const auto* map = Vision::MapOf(registry);
++    return map != nullptr && player < 16 && (map->explore_all & Bit(player)) != 0;
++}
++
++bool SeesAll(const entt::registry& registry, Core::PlayerId player) {
++    const auto* map = Vision::MapOf(registry);
++    return map != nullptr && player < 16 && (map->see_all & Bit(player)) != 0;
++}
++
+ } // namespace ECS::Cheats
+diff --git a/src/ecs/Cheats.h b/src/ecs/Cheats.h
+index a0f4938..e60e446 100644
+--- a/src/ecs/Cheats.h
++++ b/src/ecs/Cheats.h
+@@ -32,6 +32,19 @@ enum Code : int {
+     kSmithereens,     // "to smithereens": a Saboteur
+     // "torpedo1" .. "torpedo8": player n destroyed -- kTorpedo + n.
+     kTorpedo = 100,
++
++    // Age of Nostalgia's cheat panel (screens/GameDialogs, F11): changes to
++    // the game itself, not typed codes. Only in a game on this machine alone
++    // (SetOffline), whatever the lobby said about cheats.
++    kPanelInfinite = 200,  // nothing costs anything (again to undo)
++    kPanelGod,             // the player's units and buildings take no harm
++    kPanelOneHit,          // the player's blows kill outright
++    kPanelNoPopulation,    // no population limit, no houses needed
++    kPanelRich,            // 10,000 of every resource
++    kPanelAge,             // the next age, at once
++    kPanelAllTechs,        // every technology the buildings offer, done
++    kPanelHeal,            // every unit and building of the player whole again
++    kPanelReveal,          // "marco" and "polo" together, on or off
+ };
+ 
+ // Who has the cheats that stay on until typed again, a bit per seat. In the
+@@ -57,4 +70,18 @@ bool Aegis(const entt::registry& registry, Core::PlayerId player);
+ // Whether `player` commands nature's animals ("natural wonders").
+ bool CommandsNature(const entt::registry& registry, Core::PlayerId player);
+ 
++// ---- The cheat panel ------------------------------------------------------
++// A new game: every panel cheat off; `offline` says whether the panel may be
++// used (a game with nobody else over the network).
++void NewGame(bool offline);
++bool Offline();
++// What the panel turned on for `player`.
++bool Infinite(Core::PlayerId player);
++bool God(Core::PlayerId player);
++bool OneHit(Core::PlayerId player);
++bool NoPopulation(Core::PlayerId player);
++// "marco" and "polo", as the map has them now.
++bool ExploresAll(const entt::registry& registry, Core::PlayerId player);
++bool SeesAll(const entt::registry& registry, Core::PlayerId player);
++
+ } // namespace ECS::Cheats
+diff --git a/src/ecs/Combat.cpp b/src/ecs/Combat.cpp
+index 6dc6240..e573cd8 100644
+--- a/src/ecs/Combat.cpp
++++ b/src/ecs/Combat.cpp
+@@ -35,6 +35,7 @@
+ #include "ecs/components/Worker.h"
+ #include "pathfinding/ApproachPlanner.h"
+ #include "pathfinding/Pathfinder.h"
++#include "ecs/Cheats.h"
+ 
+ namespace ECS::Combat {
+ 
+@@ -1053,6 +1054,12 @@ void Hurt(entt::registry& registry, Physics::Grid& grid, entt::entity target,
+           Core::Fixed32 amount, entt::entity attacker, int attacker_player) {
+     if (!Alive(registry, target)) return;
+     auto& health = registry.get<Components::Health>(target);
++    // The cheat panel: no harm to the player's own, a blow of the player's
++    // that kills.
++    if (Cheats::God(OwnerOf(registry, target))) return;
++    if (attacker_player > 0 && Cheats::OneHit(static_cast<Core::PlayerId>(attacker_player))) {
++        amount = Core::Fixed32(health.current_hp + 1);
++    }
+     health.wound = health.wound + amount;
+     const int whole = health.wound.ToInt();
+     health.wound = health.wound - Core::Fixed32(whole);
+diff --git a/src/ecs/Players.cpp b/src/ecs/Players.cpp
+index 614e1bb..9c4e6d4 100644
+--- a/src/ecs/Players.cpp
++++ b/src/ecs/Players.cpp
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ 
+ #include "ecs/components/Owner.h"
++#include "ecs/Cheats.h"
+ 
+ namespace ECS::Players {
+ 
+@@ -175,6 +176,7 @@ void AddStock(Player& player, Core::ResourceType type, int amount) {
+ }
+ 
+ bool CanPay(const Player& player, const Core::Rules::Cost* costs, int count) {
++    if (Cheats::Infinite(player.id)) return true;
+     for (int i = 0; i < count; ++i) {
+         if (!costs[i].paid || costs[i].amount <= 0) continue;
+         if (Resource(player, costs[i].resource) < Core::Fixed32(costs[i].amount)) {
+@@ -185,6 +187,7 @@ bool CanPay(const Player& player, const Core::Rules::Cost* costs, int count) {
+ }
+ 
+ void Pay(Player& player, const Core::Rules::Cost* costs, int count, int sign) {
++    if (Cheats::Infinite(player.id)) return;
+     for (int i = 0; i < count; ++i) {
+         if (!costs[i].paid || costs[i].amount == 0) continue;
+         AddResource(player, costs[i].resource,
+diff --git a/src/ecs/Population.cpp b/src/ecs/Population.cpp
+index 122cb55..fea55e6 100644
+--- a/src/ecs/Population.cpp
++++ b/src/ecs/Population.cpp
+@@ -5,6 +5,7 @@
+ #include "ecs/Players.h"
+ #include "ecs/components/Owner.h"
+ #include "ecs/components/ProductionQueue.h"
++#include "ecs/Cheats.h"
+ 
+ namespace ECS::Population {
+ 
+@@ -55,6 +56,7 @@ int Capacity(const entt::registry& registry, Core::PlayerId player) {
+     const int supported =
+         Players::Resource(*p, R::Res::CurrentPopulation).ToInt() +
+         Players::Resource(*p, R::Res::PopulationHeadroom).ToInt();
++    if (Cheats::NoPopulation(player)) return std::max(999, Used(registry, player));
+     return std::clamp(supported, 0, Players::PopulationLimit(registry));
+ }
+ 
+diff --git a/src/ecs/Repairs.cpp b/src/ecs/Repairs.cpp
+index 62f5bb1..bc58764 100644
+--- a/src/ecs/Repairs.cpp
++++ b/src/ecs/Repairs.cpp
+@@ -13,6 +13,7 @@
+ #include "ecs/components/Owner.h"
+ #include "ecs/components/Transform.h"
+ #include "ecs/components/Worker.h"
++#include "ecs/Cheats.h"
+ 
+ namespace ECS::Repairs {
+ 
+@@ -112,13 +113,14 @@ int Mend(entt::registry& registry, entt::entity target, int hit_points) {
+         if (owner != nullptr) {
+             bool can = true;
+             for (int r = 0; r < 4; ++r) {
+-                if (price.amount[r].value > 0 && Players::Resource(*owner, r) < price.amount[r]) {
++                if (price.amount[r].value > 0 && Players::Resource(*owner, r) < price.amount[r] &&
++                    !Cheats::Infinite(owner->id)) {
+                     can = false;
+                 }
+             }
+             if (!can) break;
+             for (int r = 0; r < 4; ++r) {
+-                if (price.amount[r].value > 0) {
++                if (price.amount[r].value > 0 && !Cheats::Infinite(owner->id)) {
+                     Players::AddResource(*owner, r, Core::Fixed32(0) - price.amount[r]);
+                 }
+             }
+diff --git a/src/hal/GraphicCache.cpp b/src/hal/GraphicCache.cpp
+index 3ad07ce..123eac5 100644
+--- a/src/hal/GraphicCache.cpp
++++ b/src/hal/GraphicCache.cpp
+@@ -93,22 +93,26 @@ bool GraphicCache::Init(SDL_Renderer* renderer,
+ }
+ 
+ void GraphicCache::Shutdown() {
++    // The cache is a static, destroyed after main has returned -- and after
++    // the window has destroyed the renderer, which freed every texture of it,
++    // and quit SDL. Then the textures are only forgotten: destroying them again
++    // would read freed memory (Age of Nostalgia: a crash on quitting, on
++    // Windows).
++    const bool live = SDL_WasInit(SDL_INIT_VIDEO) != 0;
++    auto destroy = [live](SDL_Texture* texture) {
++        if (live && texture != nullptr) SDL_DestroyTexture(texture);
++    };
+     for (auto& pool : pages) {
+-        for (Page& page : pool) SDL_DestroyTexture(page.texture);
++        for (Page& page : pool) destroy(page.texture);
+         pool.clear();
+     }
+-    for (SDL_Texture* texture : lone) SDL_DestroyTexture(texture);
++    for (SDL_Texture* texture : lone) destroy(texture);
+     lone.clear();
+-    EndFrame();
+-    for (auto& pair : interface_atlases) {
+-        if (pair.second.base) SDL_DestroyTexture(pair.second.base);
+-    }
+-    for (auto& pair : interface_player_layers) {
+-        if (pair.second) SDL_DestroyTexture(pair.second);
+-    }
+-    for (auto& pair : terrain_atlases) {
+-        if (pair.second.base) SDL_DestroyTexture(pair.second.base);
+-    }
++    for (SDL_Texture* texture : retired) destroy(texture);
++    retired.clear();
++    for (auto& pair : interface_atlases) destroy(pair.second.base);
++    for (auto& pair : interface_player_layers) destroy(pair.second);
++    for (auto& pair : terrain_atlases) destroy(pair.second.base);
+     atlases.clear();
+     arts.clear();
+     banded.clear();
+diff --git a/src/hal/TextureManager.cpp b/src/hal/TextureManager.cpp
+index b94e5a5..3ca2113 100644
+--- a/src/hal/TextureManager.cpp
++++ b/src/hal/TextureManager.cpp
+@@ -11,8 +11,11 @@ bool TextureManager::Init(SDL_Renderer* renderer) {
+ }
+ 
+ void TextureManager::Shutdown() {
++    // As GraphicCache::Shutdown: after SDL has quit, the renderer has already
++    // freed them.
++    const bool live = SDL_WasInit(SDL_INIT_VIDEO) != 0;
+     for (auto& pair : textures) {
+-        if (pair.second) {
++        if (live && pair.second) {
+             SDL_DestroyTexture(pair.second);
+         }
+     }
+diff --git a/src/hal/Window.cpp b/src/hal/Window.cpp
+index 4534078..1acf28b 100644
+--- a/src/hal/Window.cpp
++++ b/src/hal/Window.cpp
+@@ -101,10 +101,14 @@ bool Window::SetGameSize(int width, int height) {
+ // Fullscreen, the pointer is kept on the game's picture: out of the letterbox
+ // bars, and off the strip beside a display's camera notch, which is outside
+ // the window, where the mouse is not heard and the map stops scrolling.
+-// Windowed, it is free to leave.
++// Windowed too (Age of Nostalgia): the map scrolls when the pointer meets the
++// window's edge, as it does fullscreen, so the pointer stays in the window
++// while it has the focus -- Alt+Tab, or any other window taking the focus,
++// lets it go. NOSTALGIA_FREE_MOUSE=1 frees it, as upstream does.
+ void Window::ConfineMouse() const {
+     if (window == nullptr) return;
+-    if (!Fullscreen()) {
++    const char* free_mouse = SDL_getenv("NOSTALGIA_FREE_MOUSE");
++    if (!Fullscreen() && free_mouse != nullptr && free_mouse[0] == '1') {
+         SDL_SetWindowMouseRect(window, nullptr);
+         return;
+     }
+@@ -178,7 +182,14 @@ void Window::Present() {
+     // A whole-number scale is drawn nearest-neighbour, keeping every pixel
+     // square and sharp; any other scale is filtered.
+     const bool whole = dest.w % game_w == 0 && dest.h % game_h == 0;
+-    SDL_SetTextureScaleMode(frame, whole ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
++    // Age of Nostalgia's launcher picks how the finished picture is enlarged
++    // (NOSTALGIA_UPSCALE: sharp, smooth, or auto -- upstream's choice). Only
++    // this last step: the world's own textures keep their filtering.
++    static const char* upscale = SDL_getenv("NOSTALGIA_UPSCALE");
++    SDL_ScaleMode mode = whole ? SDL_ScaleModeNearest : SDL_ScaleModeLinear;
++    if (upscale != nullptr && SDL_strcmp(upscale, "sharp") == 0) mode = SDL_ScaleModeNearest;
++    if (upscale != nullptr && SDL_strcmp(upscale, "smooth") == 0) mode = SDL_ScaleModeLinear;
++    SDL_SetTextureScaleMode(frame, mode);
+     SDL_RenderCopy(renderer, frame, nullptr, &dest);
+     SDL_RenderPresent(renderer);
+     GraphicCache::Get().EndFrame();
+diff --git a/src/main.cpp b/src/main.cpp
+index 74fa59e..d6a8386 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -68,6 +68,7 @@
+ #include "editor/Editor.h"
+ #include "verify/Stress.h"
+ #include "screens/GameDialogs.h"
++#include "ecs/Cheats.h"
+ #include "screens/Movies.h"
+ #include "screens/Screens.h"
+ #include "screens/Slides.h"
+@@ -1122,6 +1123,8 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
+                            : launch.direct ? launch.window.game_width : profile.screen_width;
+     window.SetGameSize(game_w, game_h);
+     GameDialogs::Reset();
++    // The cheat panel, off, and only in a game with nobody over the network.
++    ECS::Cheats::NewGame(session.role == Net::Role::Offline);
+     Rendering::UIRenderer::NewGame();
+     Rendering::EntityRenderer::ClearMarkers();
+     Rendering::EntityRenderer::ClearFlashes();
+@@ -1859,7 +1862,7 @@ int main(int argc, char* argv[]) {
+     if (!LoadData()) return -1;
+ 
+     Launch launch;
+-    launch.window.title = "OpenAoK";
++    launch.window.title = "Age of Nostalgia";
+     // The game's screen size: one of the three, from the profile
+     // unless the command line says otherwise. Windowed, the window is this
+     // size; fullscreen, this frame is scaled to the desktop.
+diff --git a/src/screens/GameDialogs.cpp b/src/screens/GameDialogs.cpp
+index b0e913d..bc08d90 100644
+--- a/src/screens/GameDialogs.cpp
++++ b/src/screens/GameDialogs.cpp
+@@ -148,12 +148,13 @@ constexpr MenuButton kMenuButtons[] = {
+     {9276, Outcome::Load, Dialog::None, 3100},         // Load
+     {9279, Outcome::Restart, Dialog::None, 9279},      // Restart
+     {9274, Outcome::None, Dialog::Options, -1},        // Options
++    {-1, Outcome::None, Dialog::Cheats, -1},           // Cheats (Age of Nostalgia)
+     {9280, Outcome::Resign, Dialog::None, 9280},       // Resign
+     {9275, Outcome::None, Dialog::None, -1},           // Cancel
+ };
+ constexpr int kMenuButtonW = 240;
+-constexpr int kMenuButtonH = 30;
+-constexpr int kMenuButtonPitch = 35;
++constexpr int kMenuButtonH = 28;
++constexpr int kMenuButtonPitch = 32;   // nine buttons on the menu's parchment
+ 
+ SDL_Rect MenuButtonRect(const Theme& theme, int i) {
+     const SDL_Point size = ParchmentOf(theme, Sin::kGameMenu);
+@@ -198,7 +199,8 @@ void DrawMenu(SDL_Renderer* r, int w, int h) {
+     const Theme& theme = MenuTheme(w, h);
+     DrawBackground(r, theme);
+     for (int i = 0; i < static_cast<int>(std::size(kMenuButtons)); ++i) {
+-        Button b{MenuButtonRect(theme, i), Get(kMenuButtons[i].label), Text::kBlackletter14};
++        const int label = kMenuButtons[i].label;
++        Button b{MenuButtonRect(theme, i), label >= 0 ? Get(label) : std::string("Cheats"), Text::kBlackletter14};
+         DrawButton(r, theme, b, StateOf(b, S().mx, S().my, S().held));
+     }
+ }
+@@ -1024,6 +1026,130 @@ void DrawChatLine(SDL_Renderer* r, int w, int h) {
+     DrawTextField(r, theme, s.chat);
+ }
+ 
++// ---- Cheats (Age of Nostalgia) ----------------------------------------------
++//
++// Switches on the left, things done at once on the right, on the in-game
++// dialog's art. Each is a CheatCommand (ecs/Cheats, kPanel...) carried out in
++// the tick, so a recorded game plays it back too. Only in a game with nobody
++// over the network.
++struct PanelSwitch {
++    const char* label;
++    int code;
++};
++constexpr PanelSwitch kPanelSwitches[] = {
++    {"Recursos infinitos", ECS::Cheats::kPanelInfinite},
++    {"Modo deus (sem dano)", ECS::Cheats::kPanelGod},
++    {"Golpe fatal", ECS::Cheats::kPanelOneHit},
++    {"Construir e treinar na hora", ECS::Cheats::kAegis},
++    {"Sem limite de população", ECS::Cheats::kPanelNoPopulation},
++    {"Mapa revelado, sem névoa", ECS::Cheats::kPanelReveal},
++    {"Comandar animais", ECS::Cheats::kNaturalWonders},
++};
++struct PanelAction {
++    const char* label;
++    int code;
++};
++constexpr PanelAction kPanelActions[] = {
++    {"+10.000 de cada recurso", ECS::Cheats::kPanelRich},
++    {"Avançar de idade", ECS::Cheats::kPanelAge},
++    {"Pesquisar tudo", ECS::Cheats::kPanelAllTechs},
++    {"Curar e consertar tudo", ECS::Cheats::kPanelHeal},
++    {"Ganhar um carro Cobra", ECS::Cheats::kCobra},
++    {"Ganhar um Sabotador", ECS::Cheats::kSmithereens},
++    {"Destruir os inimigos", ECS::Cheats::kBlackDeath},
++    {"Vencer a partida", ECS::Cheats::kWinner},
++};
++constexpr int kPanelTop = 78;
++constexpr int kPanelPitch = 38;
++
++SDL_Rect PanelSwitchBox(const Theme& theme, int row) {
++    return SDL_Rect{theme.origin.x + 36, theme.origin.y + kPanelTop + row * kPanelPitch, 39, 39};
++}
++SDL_Rect PanelActionRect(const Theme& theme, int row) {
++    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
++    return SDL_Rect{theme.origin.x + size.x - 36 - 270, theme.origin.y + kPanelTop + 4 + row * kPanelPitch, 270, 30};
++}
++SDL_Rect PanelClose(const Theme& theme) {
++    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
++    return SDL_Rect{theme.origin.x + (size.x - 160) / 2, theme.origin.y + size.y - 52, 160, 30};
++}
++
++bool PanelSwitchOn(const entt::registry& registry, Core::PlayerId me, int code) {
++    namespace C = ECS::Cheats;
++    switch (code) {
++    case C::kPanelInfinite: return C::Infinite(me);
++    case C::kPanelGod: return C::God(me);
++    case C::kPanelOneHit: return C::OneHit(me);
++    case C::kAegis: return C::Aegis(registry, me);
++    case C::kPanelNoPopulation: return C::NoPopulation(me);
++    case C::kPanelReveal: return C::ExploresAll(registry, me) && C::SeesAll(registry, me);
++    case C::kNaturalWonders: return C::CommandsNature(registry, me);
++    default: return false;
++    }
++}
++
++void DrawCheats(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
++    const Theme& theme = GameDialogTheme(Sin::kGameDialog, w, h);
++    DrawBackground(r, theme);
++    const DialogArt* art = ArtOf(Sin::kGameDialog);
++    DrawText(r, Text::kBlackletter21B, theme.origin.x + art->plate.x, theme.origin.y + art->plate.y - 11,
++             "Cheats", theme.text, theme.text_shadow, Align::Centre);
++    Shared& s = S();
++    const SDL_Color ink{0, 0, 0, 255};
++    if (!ECS::Cheats::Offline()) {
++        const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
++        DrawWrapped(r, Text::kGeorgia10B, theme.origin.x + 40, theme.origin.y + 110, size.x - 80,
++                    "O painel de cheats funciona só em partidas sem outros jogadores pela rede.",
++                    ink, ink, false);
++    } else {
++        const auto& registry = sim.GetRegistry();
++        const Core::PlayerId me = Core::LocalPlayer();
++        for (int row = 0; row < static_cast<int>(std::size(kPanelSwitches)); ++row) {
++            const SDL_Rect box = PanelSwitchBox(theme, row);
++            const bool on = PanelSwitchOn(registry, me, kPanelSwitches[row].code);
++            DrawButtonArt(r, theme, on ? 2 : 0, box.x, box.y);
++            DrawText(r, Text::kGeorgia10B, box.x + 48, box.y + 12, kPanelSwitches[row].label,
++                     on ? SDL_Color{120, 20, 20, 255} : ink, ink, Align::Left, false);
++        }
++        for (int row = 0; row < static_cast<int>(std::size(kPanelActions)); ++row) {
++            Button b{PanelActionRect(theme, row), kPanelActions[row].label, Text::kBlackletter14};
++            DrawButton(r, theme, b, StateOf(b, s.mx, s.my, s.held));
++        }
++    }
++    Button close{PanelClose(theme), "Fechar", Text::kBlackletter14};
++    DrawButton(r, theme, close, StateOf(close, s.mx, s.my, s.held));
++}
++
++// A click in the cheat panel; true when it closed it.
++bool CheatsClick(int x, int y, int w, int h) {
++    const Theme& theme = GameDialogTheme(Sin::kGameDialog, w, h);
++    if (Hit(PanelClose(theme), x, y)) {
++        Click();
++        return true;
++    }
++    if (!ECS::Cheats::Offline()) return false;
++    auto& queue = Core::CommandQueue::Get();
++    const Core::PlayerId me = Core::LocalPlayer();
++    for (int row = 0; row < static_cast<int>(std::size(kPanelSwitches)); ++row) {
++        const SDL_Rect box = PanelSwitchBox(theme, row);
++        // The label is part of the switch.
++        const SDL_Rect wide{box.x, box.y, 300, box.h};
++        if (Hit(wide, x, y)) {
++            Click();
++            queue.PushCommand(Core::CheatCommand{kPanelSwitches[row].code, me});
++            return false;
++        }
++    }
++    for (int row = 0; row < static_cast<int>(std::size(kPanelActions)); ++row) {
++        if (Hit(PanelActionRect(theme, row), x, y)) {
++            Click();
++            queue.PushCommand(Core::CheatCommand{kPanelActions[row].code, me});
++            return false;
++        }
++    }
++    return false;
++}
++
+ uint32_t SinOf(Dialog d) {
+     switch (d) {
+     case Dialog::Options: return Sin::kGameDialog;
+@@ -1088,7 +1214,8 @@ bool Paused() {
+     if (S().paused) return true;
+     // A single-player game stands still behind its dialogs; the achievements
+     // at the end, too. Typing a line of chat does not stop it.
+-    return S().dialog != Dialog::None && S().dialog != Dialog::ChatLine;
++    // The cheat panel does not either: what it does is seen at once.
++    return S().dialog != Dialog::None && S().dialog != Dialog::ChatLine && S().dialog != Dialog::Cheats;
+ }
+ 
+ void TogglePause() { S().paused = !S().paused; }
+@@ -1120,6 +1247,7 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+         if (s.dialog == Dialog::None) {
+             // F10 is the menu's own key, not one of the table's.
+             if (key == SDLK_F10) { Open(Dialog::Menu); return true; }
++            if (key == SDLK_F11) { Open(Dialog::Cheats); return true; }
+             if (HK::Is(e.key, HK::kGameCommands, HK::kPause)) { TogglePause(); return true; }
+             if (HK::Is(e.key, HK::kGameCommands, HK::kDiplomacy)) { Open(Dialog::Diplomacy); return true; }
+             if (HK::Is(e.key, HK::kGameCommands, HK::kObjectives)) { Open(Dialog::Objectives); return true; }
+@@ -1205,6 +1333,9 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+     case Dialog::Chat:
+         if (up && ChatClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
+         break;
++    case Dialog::Cheats:
++        if (up && CheatsClick(x, y, g_w, g_h)) s.dialog = Dialog::None;
++        break;
+     case Dialog::Objectives:
+         if (up && ObjectivesClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
+         if (e.type == SDL_MOUSEWHEEL) {
+@@ -1323,6 +1454,7 @@ void Draw(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
+     case Dialog::Objectives: DrawObjectives(r, sim, w, h); break;
+     case Dialog::Options: DrawOptionsDialog(r, w, h); break;
+     case Dialog::Chat: DrawChat(r, sim, w, h); break;
++    case Dialog::Cheats: DrawCheats(r, sim, w, h); break;
+     case Dialog::ChatLine: DrawChatLine(r, w, h); break;
+     case Dialog::TechTree: TechTree::Draw(r, &sim.GetRegistry(), w, h); break;
+     case Dialog::Diplomacy:
+diff --git a/src/screens/GameDialogs.h b/src/screens/GameDialogs.h
+index a109c5a..93ea0c1 100644
+--- a/src/screens/GameDialogs.h
++++ b/src/screens/GameDialogs.h
+@@ -21,6 +21,7 @@ enum class Dialog {
+     Confirm,       // a yes-or-no question over the menu
+     SaveGame,      // a name to save the game under (F12, or the menu's Save)
+     ChatLine,      // a line of chat typed over the game (Enter), to everyone
++    Cheats,        // Age of Nostalgia's cheat panel (F11, or the menu)
+ };
+ 
+ // What a dialog asks of the game.
+diff --git a/src/verify/CheatsCheck.cpp b/src/verify/CheatsCheck.cpp
+index 810819a..8fe4472 100644
+--- a/src/verify/CheatsCheck.cpp
++++ b/src/verify/CheatsCheck.cpp
+@@ -9,6 +9,9 @@
+ #include "ecs/Buildings.h"
+ #include "ecs/Cheats.h"
+ #include "ecs/Combat.h"
++#include "ecs/Population.h"
++#include "ecs/Techs.h"
++#include "ecs/components/Health.h"
+ #include "ecs/Orders.h"
+ #include "ecs/Players.h"
+ #include "ecs/Simulation.h"
+@@ -197,6 +200,76 @@ bool CheckCheats() {
+         }
+     }
+ 
++    // Age of Nostalgia's panel: in a game of one's own, without the lobby's
++    // leave, each switch and button changing the world; in a networked game,
++    // nothing.
++    if (ok()) {
++        ECS::Simulation sim;
++        sim.Init(Core::DefaultSetup());
++        auto& reg = sim.GetRegistry();
++        auto& grid = sim.GetGrid();
++        auto panel = [&](int code) {
++            ECS::Orders::Execute(reg, grid, Core::CheatCommand{code, 1});
++        };
++        C::NewGame(false);
++        const int before = Food(reg, 1);
++        panel(C::kPanelRich);
++        if (Food(reg, 1) != before) verdict = "the panel worked in a networked game";
++        C::NewGame(true);
++        if (ok()) {
++            panel(C::kPanelRich);
++            if (Food(reg, 1) != before + 10000) verdict = "+10,000 did not give 10,000 food";
++        }
++        if (ok()) {
++            const int age = ECS::Techs::Age(reg, 1);
++            panel(C::kPanelAge);
++            if (ECS::Techs::Age(reg, 1) != age + 1) verdict = "the panel did not advance the age";
++        }
++        if (ok()) {
++            panel(C::kPanelInfinite);
++            if (!C::Infinite(1) || C::Infinite(2)) verdict = "infinite resources did not switch on for one seat";
++        }
++        if (ok()) {
++            panel(C::kPanelNoPopulation);
++            if (ECS::Population::Capacity(reg, 1) < 999) verdict = "no population limit left a limit";
++        }
++        if (ok()) {
++            panel(C::kPanelGod);
++            entt::entity mine = entt::null;
++            auto units = reg.view<ECS::Components::Health, const ECS::Components::Owner,
++                                  const ECS::Components::Worker>();
++            for (auto e : units) {
++                if (units.get<const ECS::Components::Owner>(e).player_id == 1) mine = e;
++            }
++            const auto hp = reg.get<ECS::Components::Health>(mine).current_hp;
++            ECS::Combat::Hurt(reg, grid, mine, Core::Fixed32(5), entt::null, 2);
++            if (reg.get<ECS::Components::Health>(mine).current_hp != hp) verdict = "god mode let a unit be hurt";
++            panel(C::kPanelGod);
++            if (ok()) {
++                ECS::Combat::Hurt(reg, grid, mine, Core::Fixed32(5), entt::null, 2);
++                if (reg.get<ECS::Components::Health>(mine).current_hp == hp) verdict = "god mode did not switch off";
++            }
++            if (ok()) {
++                panel(C::kPanelHeal);
++                if (reg.get<ECS::Components::Health>(mine).current_hp !=
++                    reg.get<ECS::Components::Health>(mine).max_hp) {
++                    verdict = "heal did not heal";
++                }
++            }
++        }
++        if (ok()) {
++            panel(C::kPanelReveal);
++            const int far = grid.GetWidth() - 3;
++            sim.Update(16);
++            if (!ECS::Vision::Visible(reg, 1, far, far)) verdict = "the panel did not reveal the map";
++        }
++        if (ok()) {
++            panel(C::kCobra);
++            if (Count(reg, 1, cobra) != 1) verdict = "the panel's Cobra needed the lobby's leave";
++        }
++        C::NewGame(false);
++    }
++
+     std::printf("cheats=%s\n", verdict);
+     return ok();
+ }

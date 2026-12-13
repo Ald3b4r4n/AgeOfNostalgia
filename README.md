@@ -50,6 +50,12 @@ scripts/         Build, limpeza e publicação
 ## Compilar
 
 Requisitos: JDK 17+, Android SDK com NDK 28.2 e CMake 3.31.6 (`ANDROID_HOME` ou `local.properties` com `sdk.dir`).
+Para o motor do Windows: NDK r30 ou mais novo (o clang-cl dele compila o motor) e o Visual Studio Build Tools
+com as ferramentas C++ x64 (cabeçalhos e bibliotecas do MSVC).
+
+O motor é o OpenAoK do submódulo `engine/openaok`, que fica intocado: a build copia o código para `build/engine`
+e aplica `engine/patches/*.patch` (painel de cheats, câmera nas bordas no modo janela, ampliação da imagem e
+uma correção ao fechar o jogo).
 Sem Android Studio e sem emulador: tudo é feito pelo Gradle. As dependências nativas, o Python e o motor do Windows
 são baixados na build e conferidos por SHA-256.
 

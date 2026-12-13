@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.github.ald3b4r4n.nostalgia.core.Cheat
 import io.github.ald3b4r4n.nostalgia.core.Cheats
 import io.github.ald3b4r4n.nostalgia.core.Format
 import io.github.ald3b4r4n.nostalgia.core.LaunchOptions
@@ -110,42 +109,79 @@ fun QuickGameScreen(state: AppState) {
 
 @Composable
 fun CheatsScreen(state: AppState) {
-    val o by state.options.collectAsState()
     Page {
         SectionTitle("Cheats")
         Text(
             if (state.platform.isDesktop) {
-                "Durante a partida, aperte Enter, digite o código e Enter de novo. Ou copie aqui e cole no chat."
+                "Durante a partida, aperte F11 (ou Menu › Cheats) para abrir o painel. Ele muda o jogo na hora, " +
+                    "sem digitar códigos, e a partida continua correndo por trás."
             } else {
-                "Durante a partida, toque no botão dourado ⚜ no canto da tela e escolha o cheat: o launcher digita para você."
+                "Durante a partida, toque no botão dourado ⚜ e escolha “Painel de cheats” (ou Menu › Cheats). " +
+                    "Ele muda o jogo na hora, sem digitar códigos, e a partida continua correndo por trás."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text("Chaves do painel", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+        CheatList(CheatPanel.switches)
+        Text("Ações do painel", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+        CheatList(CheatPanel.actions)
+        Text(
+            "O painel funciona nas partidas contra o computador. Em partidas em rede, só os códigos clássicos, " +
+                "e só se o lobby permitir cheats. As chaves voltam a ficar desligadas ao carregar um jogo salvo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("Códigos clássicos (chat)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
         NostalgiaCard(Modifier.fillMaxWidth()) {
-            SwitchRow("Permitir cheats nas partidas rápidas", "Nas partidas do menu do jogo, marque “Permitir cheats” no lobby.", o.cheats) { v ->
-                state.updateOptions { it.copy(cheats = v) }
+            Cheats.all.forEachIndexed { i, c ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c.title, style = MaterialTheme.typography.titleSmall)
+                        Text(c.code, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, color = Brand.Gold)
+                    }
+                    IconButton(onClick = {
+                        state.platform.copyText(c.code)
+                        state.toast("“${c.code}” copiado")
+                    }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
+                }
             }
         }
-        Cheat.Category.entries.forEach { cat ->
-            val list = Cheats.all.filter { it.category == cat }
-            if (list.isEmpty()) return@forEach
-            Text(cat.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-            NostalgiaCard(Modifier.fillMaxWidth()) {
-                list.forEachIndexed { i, c ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(c.title, style = MaterialTheme.typography.titleSmall)
-                            Text(c.code, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, color = Brand.Gold)
-                            Text(c.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = {
-                            state.platform.copyText(c.code)
-                            state.toast("“${c.code}” copiado")
-                        }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
-                    }
-                }
+    }
+}
+
+/** O que o painel de cheats do jogo (F11) oferece, como aparece nele. */
+private object CheatPanel {
+    val switches = listOf(
+        "Recursos infinitos" to "Construir, treinar e pesquisar não gastam nada.",
+        "Modo deus (sem dano)" to "Suas unidades e prédios não sofrem dano.",
+        "Golpe fatal" to "Cada golpe ou flecha sua derruba o alvo.",
+        "Construir e treinar na hora" to "Prédios sobem e unidades saem num instante.",
+        "Sem limite de população" to "Sem casas e sem o teto de 200.",
+        "Mapa revelado, sem névoa" to "Todo o mapa explorado e à vista.",
+        "Comandar animais" to "Controle os animais selvagens do mapa.",
+    )
+    val actions = listOf(
+        "+10.000 de cada recurso" to "Comida, madeira, ouro e pedra.",
+        "Avançar de idade" to "Passa para a próxima idade na hora.",
+        "Pesquisar tudo" to "Todas as tecnologias disponíveis para a sua civilização.",
+        "Curar e consertar tudo" to "Vida cheia para as suas unidades e prédios.",
+        "Ganhar um carro Cobra" to "O carro esportivo armado do original.",
+        "Ganhar um Sabotador" to "A unidade explosiva do original.",
+        "Destruir os inimigos" to "Todos os jogadores que não são seus aliados.",
+        "Vencer a partida" to "Vitória imediata.",
+    )
+}
+
+@Composable
+private fun CheatList(items: List<Pair<String, String>>) {
+    NostalgiaCard(Modifier.fillMaxWidth()) {
+        items.forEachIndexed { i, (title, text) ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

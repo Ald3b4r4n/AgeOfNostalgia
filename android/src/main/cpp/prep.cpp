@@ -115,7 +115,8 @@ Java_io_github_ald3b4r4n_nostalgia_android_Prep_runPython(JNIEnv* env, jclass, j
     config.buffered_stdio = 0;
     config.install_signal_handlers = 0;
     PyStatus status = PyConfig_SetBytesString(&config, &config.home, home);
-    std::vector<std::string> args = {"python", script};
+    // sys.argv[0] is the script, as `python script args...` would give.
+    std::vector<std::string> args = {script};
     const jsize n = env->GetArrayLength(jargs);
     for (jsize i = 0; i < n; ++i) {
         auto s = static_cast<jstring>(env->GetObjectArrayElement(jargs, i));
@@ -127,6 +128,22 @@ Java_io_github_ald3b4r4n_nostalgia_android_Prep_runPython(JNIEnv* env, jclass, j
     for (auto& a : args) argv.push_back(a.data());
     if (!PyStatus_Exception(status)) {
         status = PyConfig_SetBytesArgv(&config, static_cast<Py_ssize_t>(argv.size()), argv.data());
+    }
+    // The isolated configuration does not parse argv: without run_filename
+    // Py_RunMain would open the interactive prompt on an empty stdin and end
+    // with 0 having run nothing.
+    if (!PyStatus_Exception(status)) {
+        status = PyConfig_SetBytesString(&config, &config.run_filename, script);
+    }
+    // Whatever Python prints before the script takes over its output (an
+    // import that fails, a crash) goes to the log too: args are LIB LOG ...
+    if (args.size() >= 3) {
+        const int fd = open(args[2].c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            dup2(fd, 1);
+            dup2(fd, 2);
+            close(fd);
+        }
     }
     env->ReleaseStringUTFChars(jhome, home);
     env->ReleaseStringUTFChars(jscript, script);

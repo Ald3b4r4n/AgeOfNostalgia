@@ -233,7 +233,7 @@ class DesktopPlatform(private val window: () -> Frame?) : Platform {
             .directory(exe.parentFile)
             .redirectErrorStream(true)
             .redirectOutput(File(home, "game.log"))
-            .apply { environment()["SDL_RENDER_SCALE_QUALITY"] = filter.hint }
+            .apply { environment()["NOSTALGIA_UPSCALE"] = filter.hint }
             .start()
     }
 

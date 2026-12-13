@@ -19,7 +19,6 @@ import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
-import io.github.ald3b4r4n.nostalgia.core.Cheats
 import org.libsdl.app.SDLActivity
 import kotlin.math.abs
 import kotlin.system.exitProcess
@@ -33,7 +32,7 @@ import kotlin.system.exitProcess
  * Além do que o motor já faz no toque (tocar = clique, segurar = clique direito,
  * arrastar = seleção, dois dedos = rolar, pinça = zoom), o Age of Nostalgia põe um
  * botão flutuante (⚜) que pode ser arrastado pela borda e abre o menu rápido:
- * cheats (digitados no chat pelo app), teclado e Esc.
+ * o painel de cheats do jogo (o F11 do motor), teclado e Esc.
  */
 class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
 
@@ -45,7 +44,7 @@ class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent?.getStringExtra(EXTRA_SCALE)?.let { runCatching { nativeSetenv("SDL_RENDER_SCALE_QUALITY", it) } }
+        intent?.getStringExtra(EXTRA_SCALE)?.let { runCatching { nativeSetenv("NOSTALGIA_UPSCALE", it) } }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
                 pressKey(KeyEvent.KEYCODE_BACK)
@@ -140,30 +139,19 @@ class GameActivity : SDLActivity(), InputManager.InputDeviceListener {
 
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
-        val cheats = menu.menu.addSubMenu("Cheats")
-        Cheats.all.forEachIndexed { i, c -> cheats.add(1, 100 + i, i, "${c.title}  ·  ${c.code}") }
+        menu.menu.add(0, 2, 0, "Painel de cheats")
         menu.menu.add(0, 1, 1, "Teclado")
         menu.menu.add(0, 3, 3, "Esc (fechar menus e chat)")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> toggleKeyboard()
+                2 -> pressKey(KeyEvent.KEYCODE_F11)
                 3 -> pressKey(KeyEvent.KEYCODE_ESCAPE)
-                in 100 until 100 + Cheats.all.size -> typeCheat(Cheats.all[item.itemId - 100].code)
                 else -> return@setOnMenuItemClickListener false
             }
             true
         }
         menu.show()
-    }
-
-    /** Abre o chat (Enter), digita o código e envia (Enter), como o jogador faria. */
-    private fun typeCheat(code: String) {
-        pressKey(KeyEvent.KEYCODE_ENTER)
-        handler.postDelayed({
-            runCatching { org.libsdl.app.NostalgiaInput.commitText(code) }
-        }, 250)
-        handler.postDelayed({ pressKey(KeyEvent.KEYCODE_ENTER) }, 500)
-        handler.postDelayed({ hideKeyboard() }, 650)
     }
 
     private fun pressKey(code: Int) {
