@@ -3,6 +3,12 @@
 Todas as versões publicadas do Age of Nostalgia. Cada build vai para o GitHub Releases
 (Android e Windows).
 
+## [1.2.0] - 2026-12-13
+
+- Novos filtros de imagem por shader: FSR (ampliação Lanczos + realce RCAS do AMD FSR 1.0), Bicúbico, Pixel art suave e CRT (linhas de varredura). No Windows o jogo passa a usar OpenGL quando um deles é escolhido.
+- Painel de cheats: construção instantânea (a fundação já nasce pronta, sem aldeão), separada de "treinar, pesquisar e coletar na hora"; botão "Tropas de cada tipo" que dá 1, 5, 10 ou 20 de cada soldado que você já pode treinar.
+- Início: "Jogar" (menu do jogo) e "Partida rápida" (direto no mapa) agora são botões bem diferentes; o título não quebra mais no celular.
+
 ## [1.1.0] - 2026-12-13
 
 - Painel de cheats dentro do jogo (F11, Menu › Cheats ou o botão ⚜ no Android): muda o jogo na hora, sem digitar códigos. Chaves de recursos infinitos, modo deus, golpe fatal, construir e treinar na hora, sem limite de população, mapa revelado e comandar animais; ações de +10.000 recursos, avançar de idade, pesquisar tudo, curar tudo, Cobra, Sabotador, destruir os inimigos e vencer.

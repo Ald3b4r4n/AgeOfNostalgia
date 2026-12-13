@@ -1,5 +1,54 @@
+diff --git a/src/ecs/Buildings.cpp b/src/ecs/Buildings.cpp
+index 6a42876..822ba36 100644
+--- a/src/ecs/Buildings.cpp
++++ b/src/ecs/Buildings.cpp
+@@ -5,6 +5,8 @@
+ #include "ecs/Garrisons.h"
+ #include "ecs/Relics.h"
+ #include "ecs/Walls.h"
++#include "ecs/Cheats.h"
++#include "ecs/Victory.h"
+ 
+ #include <algorithm>
+ #include <vector>
+@@ -822,6 +824,7 @@ void Update(entt::registry& registry, Physics::Grid& grid) {
+     // Collected first: finishing spawns art, which creates entities while the
+     // view would be live.
+     std::vector<entt::entity> finished;
++    std::vector<entt::entity> instant;
+     auto sites = registry.view<Components::Building, Components::Identity,
+                                Components::Transform>();
+     for (auto site : sites) {
+@@ -831,6 +834,11 @@ void Update(entt::registry& registry, Physics::Grid& grid) {
+             finished.push_back(site);
+             continue;
+         }
++        // Age of Nostalgia's cheat panel: up as it is laid, builder or none.
++        if (Cheats::InstantBuild(OwnerOf(registry, site))) {
++            instant.push_back(site);
++            continue;
++        }
+         // A farm site's ground follows the work done on it.
+         const int unit_id = sites.get<Components::Identity>(site).unit_id;
+         const auto* rules = Players::UnitOf(registry, OwnerOf(registry, site), unit_id);
+@@ -841,6 +849,15 @@ void Update(entt::registry& registry, Physics::Grid& grid) {
+         }
+     }
+     for (auto site : finished) Complete(registry, grid, site);
++    for (auto site : instant) {
++        // Beginning it may clear away another site laid over the same ground.
++        if (!registry.valid(site)) continue;
++        auto& building = registry.get<Components::Building>(site);
++        if (!building.begun && Begin(registry, grid, site) != Start::Begun) continue;
++        if (auto* health = registry.try_get<Components::Health>(site)) health->current_hp = health->max_hp;
++        Victory::Begun(registry, site);
++        Complete(registry, grid, site);
++    }
+ }
+ 
+ void Destroy(entt::registry& registry, Physics::Grid& grid, entt::entity building,
 diff --git a/src/ecs/Cheats.cpp b/src/ecs/Cheats.cpp
-index c96b661..f0f45d4 100644
+index c96b661..1377b6b 100644
 --- a/src/ecs/Cheats.cpp
 +++ b/src/ecs/Cheats.cpp
 @@ -4,6 +4,9 @@
@@ -12,7 +61,7 @@ index c96b661..f0f45d4 100644
  #include "core/GameSetup.h"
  #include "ecs/Buildings.h"
  #include "ecs/Combat.h"
-@@ -81,9 +84,78 @@ void Gift(entt::registry& registry, const Physics::Grid& grid, Core::PlayerId pl
+@@ -81,9 +84,127 @@ void Gift(entt::registry& registry, const Physics::Grid& grid, Core::PlayerId pl
      }
  }
  
@@ -20,7 +69,7 @@ index c96b661..f0f45d4 100644
 +// off again when one is loaded, as a trainer's would be.
 +struct Panel {
 +    bool offline = false;
-+    uint16_t infinite = 0, god = 0, one_hit = 0, no_population = 0;
++    uint16_t infinite = 0, god = 0, one_hit = 0, no_population = 0, instant_build = 0;
 +};
 +Panel g_panel;
 +
@@ -40,10 +89,59 @@ index c96b661..f0f45d4 100644
 +    }
 +}
 +
-+bool ApplyPanel(entt::registry& registry, Core::PlayerId player, int code) {
++// The buildings soldiers come out of: Barracks, Archery Range, Stable, Siege
++// Workshop and Castle, by the dat's ids.
++constexpr int kSoldierHouses[] = {12, 87, 101, 49, 82};
++
++bool SoldierHouse(int unit_id) {
++    for (int id : kSoldierHouses) {
++        if (id == unit_id) return true;
++    }
++    return false;
++}
++
++// `count` of `unit_id` for `player`, out of a finished building that trains
++// it, or its Town Center (as Gift) when it has none.
++void Muster(entt::registry& registry, const Physics::Grid& grid, Core::PlayerId player,
++            int unit_id, int house, int count) {
++    auto& cfg = Core::ConfigManager::Get();
++    const int town_center = cfg.GetUnitIdByName("RTWC");
++    entt::entity home = entt::null;
++    int rank = -1;  // 2: its own house, 1: a Town Center, 0: anything
++    auto buildings = registry.view<const Components::Building, const Components::Identity,
++                                   const Components::Owner>();
++    for (auto b : buildings) {
++        if (buildings.get<const Components::Owner>(b).player_id != player) continue;
++        if (buildings.get<const Components::Building>(b).state != Components::BuildingState::Complete) continue;
++        const int id = buildings.get<const Components::Identity>(b).unit_id;
++        const int r = id == house ? 2 : id == town_center ? 1 : 0;
++        if (r > rank || (r == rank && b < home)) {
++            home = b;
++            rank = r;
++        }
++    }
++    if (home == entt::null) return;
++    const auto layer = Navigation::LayerOfUnit(registry, grid, player, unit_id);
++    for (int i = 0; i < count; ++i) {
++        Components::Vector2D at{};
++        if (!Buildings::Doorstep(registry, grid, home, at, layer)) return;
++        Units::Spawn(registry, unit_id, player, at);
++    }
++}
++
++bool ApplyPanel(entt::registry& registry, Physics::Grid& grid, Core::PlayerId player, int code) {
 +    Players::Player* me = Players::Find(registry, player);
 +    if (me == nullptr) return false;
++    if (code > kPanelTroops && code <= kPanelTroops + kMaxTroops) {
++        const auto troops = Troops(registry, player);
++        for (int unit_id : troops) {
++            Muster(registry, grid, player, unit_id, me->units[static_cast<size_t>(unit_id)].train_loc,
++                   code - kPanelTroops);
++        }
++        return !troops.empty();
++    }
 +    switch (code) {
++    case kPanelInstantBuild: g_panel.instant_build ^= Bit(player); break;
 +    case kPanelInfinite: g_panel.infinite ^= Bit(player); break;
 +    case kPanelGod: g_panel.god ^= Bit(player); break;
 +    case kPanelOneHit: g_panel.one_hit ^= Bit(player); break;
@@ -92,17 +190,17 @@ index c96b661..f0f45d4 100644
  }
  
  bool Active(const entt::registry& registry, Core::PlayerId player) {
-@@ -115,6 +187,9 @@ int Recognise(std::string_view chat) {
+@@ -115,6 +236,9 @@ int Recognise(std::string_view chat) {
  }
  
  bool Apply(entt::registry& registry, Physics::Grid& grid, Core::PlayerId player, int code) {
 +    if (code >= kPanelInfinite) {
-+        return g_panel.offline && Active(registry, player) && ApplyPanel(registry, player, code);
++        return g_panel.offline && Active(registry, player) && ApplyPanel(registry, grid, player, code);
 +    }
      if (!Allowed(registry) || !Active(registry, player)) return false;
      Players::Player* me = Players::Find(registry, player);
      if (me == nullptr) return false;
-@@ -164,4 +239,21 @@ bool CommandsNature(const entt::registry& registry, Core::PlayerId player) {
+@@ -164,4 +288,43 @@ bool CommandsNature(const entt::registry& registry, Core::PlayerId player) {
      return t != nullptr && (t->nature & Bit(player)) != 0;
  }
  
@@ -112,6 +210,28 @@ index c96b661..f0f45d4 100644
 +bool God(Core::PlayerId player) { return Has(g_panel.god, player); }
 +bool OneHit(Core::PlayerId player) { return Has(g_panel.one_hit, player); }
 +bool NoPopulation(Core::PlayerId player) { return Has(g_panel.no_population, player); }
++bool InstantBuild(Core::PlayerId player) { return Has(g_panel.instant_build, player); }
++
++std::vector<int> Troops(const entt::registry& registry, Core::PlayerId player) {
++    std::vector<int> troops;
++    const Players::Player* me = Players::Find(registry, player);
++    if (me == nullptr) return troops;
++    const auto& units = me->units;
++    for (int id = 0; id < static_cast<int>(units.size()); ++id) {
++        const auto& u = units[static_cast<size_t>(id)];
++        if (!u.valid || !u.enabled || u.hero || !SoldierHouse(u.train_loc)) continue;
++        // A line's later rank that an upgrade made of an earlier one (the
++        // Militia wearing the Man-at-Arms) is that earlier one, already here.
++        bool worn = false;
++        for (int other = 0; other < static_cast<int>(me->art.size()) && !worn; ++other) {
++            worn = other != id && me->art[static_cast<size_t>(other)] == id &&
++                   units[static_cast<size_t>(other)].enabled &&
++                   units[static_cast<size_t>(other)].train_loc == u.train_loc;
++        }
++        if (!worn) troops.push_back(id);
++    }
++    return troops;
++}
 +
 +bool ExploresAll(const entt::registry& registry, Core::PlayerId player) {
 +    const auto* map = Vision::MapOf(registry);
@@ -125,10 +245,17 @@ index c96b661..f0f45d4 100644
 +
  } // namespace ECS::Cheats
 diff --git a/src/ecs/Cheats.h b/src/ecs/Cheats.h
-index a0f4938..e60e446 100644
+index a0f4938..f0c6aa3 100644
 --- a/src/ecs/Cheats.h
 +++ b/src/ecs/Cheats.h
-@@ -32,6 +32,19 @@ enum Code : int {
+@@ -1,4 +1,6 @@
+ #pragma once
++
++#include <vector>
+ #include <string_view>
+ 
+ #include <entt/entt.hpp>
+@@ -32,7 +34,25 @@ enum Code : int {
      kSmithereens,     // "to smithereens": a Saboteur
      // "torpedo1" .. "torpedo8": player n destroyed -- kTorpedo + n.
      kTorpedo = 100,
@@ -145,10 +272,16 @@ index a0f4938..e60e446 100644
 +    kPanelAllTechs,        // every technology the buildings offer, done
 +    kPanelHeal,            // every unit and building of the player whole again
 +    kPanelReveal,          // "marco" and "polo" together, on or off
++    kPanelInstantBuild,    // a foundation stands complete as it is laid
++    // kPanelTroops + n (1..kMaxTroops): n of every soldier the player can
++    // train now, out of the building that trains each.
++    kPanelTroops = 300,
  };
++constexpr int kMaxTroops = 50;
  
  // Who has the cheats that stay on until typed again, a bit per seat. In the
-@@ -57,4 +70,18 @@ bool Aegis(const entt::registry& registry, Core::PlayerId player);
+ // registry's context; here rather than in the source so the save module can
+@@ -57,4 +77,21 @@ bool Aegis(const entt::registry& registry, Core::PlayerId player);
  // Whether `player` commands nature's animals ("natural wonders").
  bool CommandsNature(const entt::registry& registry, Core::PlayerId player);
  
@@ -162,6 +295,9 @@ index a0f4938..e60e446 100644
 +bool God(Core::PlayerId player);
 +bool OneHit(Core::PlayerId player);
 +bool NoPopulation(Core::PlayerId player);
++bool InstantBuild(Core::PlayerId player);
++// The soldiers kPanelTroops gives `player`: one id per kind it can train now.
++std::vector<int> Troops(const entt::registry& registry, Core::PlayerId player);
 +// "marco" and "polo", as the map has them now.
 +bool ExploresAll(const entt::registry& registry, Core::PlayerId player);
 +bool SeesAll(const entt::registry& registry, Core::PlayerId player);
@@ -329,11 +465,692 @@ index b94e5a5..3ca2113 100644
              SDL_DestroyTexture(pair.second);
          }
      }
+diff --git a/src/hal/Upscale.cpp b/src/hal/Upscale.cpp
+new file mode 100644
+index 0000000..a867724
+--- /dev/null
++++ b/src/hal/Upscale.cpp
+@@ -0,0 +1,615 @@
++#include "hal/Upscale.h"
++
++#include <cstring>
++#include <iostream>
++#include <string>
++#include <type_traits>
++
++// Age of Nostalgia. The GL entry points are looked up through SDL, so the
++// engine links no GL library of its own: whichever SDL's renderer loaded
++// (opengl32 on Windows, GLESv2 on Android) answers.
++
++namespace HAL::Upscale {
++
++namespace {
++
++#ifdef _WIN32
++#define NOS_GLAPI __stdcall
++#else
++#define NOS_GLAPI
++#endif
++
++using GLenum = unsigned int;
++using GLuint = unsigned int;
++using GLint = int;
++using GLsizei = int;
++using GLboolean = unsigned char;
++using GLfloat = float;
++using GLchar = char;
++
++constexpr GLenum kTexture2D = 0x0DE1;
++constexpr GLenum kTexture0 = 0x84C0;
++constexpr GLenum kActiveTexture = 0x84E0;
++constexpr GLenum kTextureBinding2D = 0x8069;
++constexpr GLenum kCurrentProgram = 0x8B8D;
++constexpr GLenum kArrayBuffer = 0x8892;
++constexpr GLenum kArrayBufferBinding = 0x8894;
++constexpr GLenum kFramebuffer = 0x8D40;
++constexpr GLenum kFramebufferBinding = 0x8CA6;
++constexpr GLenum kColorAttachment0 = 0x8CE0;
++constexpr GLenum kFramebufferComplete = 0x8CD5;
++constexpr GLenum kViewport = 0x0BA2;
++constexpr GLenum kBlend = 0x0BE2;
++constexpr GLenum kScissorTest = 0x0C11;
++constexpr GLenum kMinFilter = 0x2801;
++constexpr GLenum kMagFilter = 0x2800;
++constexpr GLenum kLinear = 0x2601;
++constexpr GLenum kNearest = 0x2600;
++constexpr GLenum kWrapS = 0x2802;
++constexpr GLenum kWrapT = 0x2803;
++constexpr GLenum kClampToEdge = 0x812F;
++constexpr GLenum kRGBA = 0x1908;
++constexpr GLenum kUnsignedByte = 0x1401;
++constexpr GLenum kFloat = 0x1406;
++constexpr GLenum kTriangleStrip = 0x0005;
++constexpr GLenum kAttribEnabled = 0x8622;
++constexpr GLenum kVertexShader = 0x8B31;
++constexpr GLenum kFragmentShader = 0x8B30;
++constexpr GLenum kCompileStatus = 0x8B81;
++constexpr GLenum kLinkStatus = 0x8B82;
++
++struct GL {
++    void(NOS_GLAPI* ActiveTexture)(GLenum);
++    void(NOS_GLAPI* AttachShader)(GLuint, GLuint);
++    void(NOS_GLAPI* BindAttribLocation)(GLuint, GLuint, const GLchar*);
++    void(NOS_GLAPI* BindBuffer)(GLenum, GLuint);
++    void(NOS_GLAPI* BindFramebuffer)(GLenum, GLuint);
++    void(NOS_GLAPI* BindTexture)(GLenum, GLuint);
++    GLenum(NOS_GLAPI* CheckFramebufferStatus)(GLenum);
++    void(NOS_GLAPI* CompileShader)(GLuint);
++    GLuint(NOS_GLAPI* CreateProgram)();
++    GLuint(NOS_GLAPI* CreateShader)(GLenum);
++    void(NOS_GLAPI* DeleteFramebuffers)(GLsizei, const GLuint*);
++    void(NOS_GLAPI* DeleteProgram)(GLuint);
++    void(NOS_GLAPI* DeleteShader)(GLuint);
++    void(NOS_GLAPI* DeleteTextures)(GLsizei, const GLuint*);
++    void(NOS_GLAPI* Disable)(GLenum);
++    void(NOS_GLAPI* DisableVertexAttribArray)(GLuint);
++    void(NOS_GLAPI* DrawArrays)(GLenum, GLint, GLsizei);
++    void(NOS_GLAPI* Enable)(GLenum);
++    void(NOS_GLAPI* EnableVertexAttribArray)(GLuint);
++    void(NOS_GLAPI* FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
++    void(NOS_GLAPI* GenFramebuffers)(GLsizei, GLuint*);
++    void(NOS_GLAPI* GenTextures)(GLsizei, GLuint*);
++    void(NOS_GLAPI* GetIntegerv)(GLenum, GLint*);
++    void(NOS_GLAPI* GetProgramInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*);
++    void(NOS_GLAPI* GetProgramiv)(GLuint, GLenum, GLint*);
++    void(NOS_GLAPI* GetShaderInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*);
++    void(NOS_GLAPI* GetShaderiv)(GLuint, GLenum, GLint*);
++    GLint(NOS_GLAPI* GetUniformLocation)(GLuint, const GLchar*);
++    void(NOS_GLAPI* GetVertexAttribiv)(GLuint, GLenum, GLint*);
++    GLboolean(NOS_GLAPI* IsEnabled)(GLenum);
++    void(NOS_GLAPI* LinkProgram)(GLuint);
++    void(NOS_GLAPI* ShaderSource)(GLuint, GLsizei, const GLchar* const*, const GLint*);
++    void(NOS_GLAPI* TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*);
++    void(NOS_GLAPI* TexParameteri)(GLenum, GLenum, GLint);
++    void(NOS_GLAPI* Uniform1i)(GLint, GLint);
++    void(NOS_GLAPI* Uniform1f)(GLint, GLfloat);
++    void(NOS_GLAPI* Uniform2f)(GLint, GLfloat, GLfloat);
++    void(NOS_GLAPI* UseProgram)(GLuint);
++    void(NOS_GLAPI* VertexAttribPointer)(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*);
++    void(NOS_GLAPI* Viewport)(GLint, GLint, GLsizei, GLsizei);
++};
++
++bool Load(GL& gl) {
++    bool ok = true;
++    auto get = [&ok](auto& fn, const char* name) {
++        fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(SDL_GL_GetProcAddress(name));
++        if (fn == nullptr) ok = false;
++    };
++    get(gl.ActiveTexture, "glActiveTexture");
++    get(gl.AttachShader, "glAttachShader");
++    get(gl.BindAttribLocation, "glBindAttribLocation");
++    get(gl.BindBuffer, "glBindBuffer");
++    get(gl.BindFramebuffer, "glBindFramebuffer");
++    get(gl.BindTexture, "glBindTexture");
++    get(gl.CheckFramebufferStatus, "glCheckFramebufferStatus");
++    get(gl.CompileShader, "glCompileShader");
++    get(gl.CreateProgram, "glCreateProgram");
++    get(gl.CreateShader, "glCreateShader");
++    get(gl.DeleteFramebuffers, "glDeleteFramebuffers");
++    get(gl.DeleteProgram, "glDeleteProgram");
++    get(gl.DeleteShader, "glDeleteShader");
++    get(gl.DeleteTextures, "glDeleteTextures");
++    get(gl.Disable, "glDisable");
++    get(gl.DisableVertexAttribArray, "glDisableVertexAttribArray");
++    get(gl.DrawArrays, "glDrawArrays");
++    get(gl.Enable, "glEnable");
++    get(gl.EnableVertexAttribArray, "glEnableVertexAttribArray");
++    get(gl.FramebufferTexture2D, "glFramebufferTexture2D");
++    get(gl.GenFramebuffers, "glGenFramebuffers");
++    get(gl.GenTextures, "glGenTextures");
++    get(gl.GetIntegerv, "glGetIntegerv");
++    get(gl.GetProgramInfoLog, "glGetProgramInfoLog");
++    get(gl.GetProgramiv, "glGetProgramiv");
++    get(gl.GetShaderInfoLog, "glGetShaderInfoLog");
++    get(gl.GetShaderiv, "glGetShaderiv");
++    get(gl.GetUniformLocation, "glGetUniformLocation");
++    get(gl.GetVertexAttribiv, "glGetVertexAttribiv");
++    get(gl.IsEnabled, "glIsEnabled");
++    get(gl.LinkProgram, "glLinkProgram");
++    get(gl.ShaderSource, "glShaderSource");
++    get(gl.TexImage2D, "glTexImage2D");
++    get(gl.TexParameteri, "glTexParameteri");
++    get(gl.Uniform1i, "glUniform1i");
++    get(gl.Uniform1f, "glUniform1f");
++    get(gl.Uniform2f, "glUniform2f");
++    get(gl.UseProgram, "glUseProgram");
++    get(gl.VertexAttribPointer, "glVertexAttribPointer");
++    get(gl.Viewport, "glViewport");
++    return ok;
++}
++
++// ---- The shaders ------------------------------------------------------------
++// GLSL that both desktop GL 2 (no #version: 1.10) and GLSL ES 1.00 take.
++
++constexpr const char* kVertex = R"(
++attribute vec2 a_pos;
++attribute vec2 a_uv;
++varying vec2 v_uv;
++void main() {
++    v_uv = a_uv;
++    gl_Position = vec4(a_pos, 0.0, 1.0);
++}
++)";
++
++constexpr const char* kHeader = R"(
++#ifdef GL_ES
++#ifdef GL_FRAGMENT_PRECISION_HIGH
++precision highp float;
++#else
++precision mediump float;
++#endif
++#endif
++uniform sampler2D u_tex;
++uniform vec2 u_src;   // the texture's size, in texels
++uniform vec2 u_dst;   // the picture's size on screen, in pixels
++varying vec2 v_uv;
++// The texel at whole coordinates p (its centre, whatever the filtering).
++vec3 texel(vec2 p) { return texture2D(u_tex, (p + 0.5) / u_src).rgb; }
++// Sharp pixels whose borders are blended over one screen pixel, needing the
++// texture's bilinear filtering (the "sharp bilinear" filter).
++vec3 sharp(vec2 uv) {
++    vec2 t = uv * u_src;
++    vec2 scale = max(u_dst / u_src, vec2(1.0));
++    vec2 region = 0.5 - 0.5 / scale;
++    vec2 d = fract(t) - 0.5;
++    vec2 f = (d - clamp(d, -region, region)) * scale + 0.5;
++    return texture2D(u_tex, (floor(t) + f) / u_src).rgb;
++}
++)";
++
++constexpr const char* kPixel = R"(
++void main() { gl_FragColor = vec4(sharp(v_uv), 1.0); }
++)";
++
++// Catmull-Rom over the 4x4 texels around the point.
++constexpr const char* kBicubic = R"(
++vec4 weights(float f) {
++    return vec4(f * (-0.5 + f * (1.0 - 0.5 * f)),
++                1.0 + f * f * (-2.5 + 1.5 * f),
++                f * (0.5 + f * (2.0 - 1.5 * f)),
++                f * f * (-0.5 + 0.5 * f));
++}
++void main() {
++    vec2 p = v_uv * u_src - 0.5;
++    vec2 i = floor(p);
++    vec2 f = p - i;
++    vec4 wx = weights(f.x);
++    vec4 wy = weights(f.y);
++    vec3 c = vec3(0.0);
++    for (int y = 0; y < 4; ++y) {
++        float w = y == 0 ? wy.x : y == 1 ? wy.y : y == 2 ? wy.z : wy.w;
++        vec3 row = texel(i + vec2(-1.0, float(y) - 1.0)) * wx.x +
++                   texel(i + vec2( 0.0, float(y) - 1.0)) * wx.y +
++                   texel(i + vec2( 1.0, float(y) - 1.0)) * wx.z +
++                   texel(i + vec2( 2.0, float(y) - 1.0)) * wx.w;
++        c += row * w;
++    }
++    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++}
++)";
++
++// FSR's first half, simplified: Lanczos-2 over the 4x4 texels around the
++// point, its ringing clamped to the four nearest (as EASU's is), without
++// EASU's edge-direction analysis.
++constexpr const char* kLanczos = R"(
++float lanczos2(float x) {
++    x = abs(x);
++    if (x < 1e-4) return 1.0;
++    if (x >= 2.0) return 0.0;
++    float px = 3.14159265 * x;
++    return 2.0 * sin(px) * sin(px * 0.5) / (px * px);
++}
++void main() {
++    vec2 p = v_uv * u_src - 0.5;
++    vec2 i = floor(p);
++    vec2 f = p - i;
++    vec3 c = vec3(0.0);
++    float total = 0.0;
++    for (int y = 0; y < 4; ++y) {
++        float wy = lanczos2(float(y) - 1.0 - f.y);
++        for (int x = 0; x < 4; ++x) {
++            float w = lanczos2(float(x) - 1.0 - f.x) * wy;
++            c += texel(i + vec2(float(x) - 1.0, float(y) - 1.0)) * w;
++            total += w;
++        }
++    }
++    c /= total;
++    vec3 a = texel(i), b = texel(i + vec2(1.0, 0.0));
++    vec3 d = texel(i + vec2(0.0, 1.0)), e = texel(i + vec2(1.0, 1.0));
++    c = clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
++    gl_FragColor = vec4(c, 1.0);
++}
++)";
++
++// FSR's second half, RCAS: robust contrast-adaptive sharpening on the
++// enlarged picture, the lobe limited so it cannot overshoot the cross of
++// neighbours.
++constexpr const char* kRcas = R"(
++uniform float u_sharpness;
++void main() {
++    vec2 px = 1.0 / u_src;
++    vec3 b = texture2D(u_tex, v_uv + vec2(0.0, -px.y)).rgb;
++    vec3 d = texture2D(u_tex, v_uv + vec2(-px.x, 0.0)).rgb;
++    vec3 e = texture2D(u_tex, v_uv).rgb;
++    vec3 f = texture2D(u_tex, v_uv + vec2(px.x, 0.0)).rgb;
++    vec3 h = texture2D(u_tex, v_uv + vec2(0.0, px.y)).rgb;
++    vec3 mn4 = min(min(b, d), min(f, h));
++    vec3 mx4 = max(max(b, d), max(f, h));
++    vec3 hit_min = min(mn4, e) / (4.0 * mx4 + 1e-5);
++    vec3 hit_max = (1.0 - max(mx4, e)) / (4.0 * mn4 - 4.0 - 1e-5);
++    vec3 lobe3 = max(-hit_min, hit_max);
++    float lobe = max(-0.1875, min(max(lobe3.r, max(lobe3.g, lobe3.b)), 0.0)) * u_sharpness;
++    vec3 c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
++    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++}
++)";
++
++// A television's tube: the sharp picture, dark gaps between its rows that
++// grow with the scale, and an aperture grille's red, green and blue.
++constexpr const char* kCrt = R"(
++void main() {
++    vec3 c = sharp(v_uv);
++    float scale = u_dst.y / u_src.y;
++    float dy = fract(v_uv.y * u_src.y) - 0.5;
++    float beam = exp(-dy * dy * 10.0);
++    float depth = clamp((scale - 1.0) * 0.5, 0.0, 0.55);
++    c *= mix(1.0, beam * 1.35, depth);
++    float m = mod(floor(gl_FragCoord.x), 3.0);
++    vec3 mask = m < 1.0 ? vec3(1.0, 0.82, 0.82) : m < 2.0 ? vec3(0.82, 1.0, 0.82) : vec3(0.82, 0.82, 1.0);
++    c *= mix(vec3(1.0), mask * 1.12, clamp(scale - 1.0, 0.0, 1.0));
++    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++}
++)";
++
++enum class Filter { None, Pixel, Bicubic, Fsr, Crt };
++
++Filter Chosen() {
++    const char* name = SDL_getenv("NOSTALGIA_UPSCALE");
++    if (name == nullptr) return Filter::None;
++    if (SDL_strcmp(name, "pixel") == 0) return Filter::Pixel;
++    if (SDL_strcmp(name, "bicubic") == 0) return Filter::Bicubic;
++    if (SDL_strcmp(name, "fsr") == 0) return Filter::Fsr;
++    if (SDL_strcmp(name, "crt") == 0) return Filter::Crt;
++    return Filter::None;
++}
++
++struct Program {
++    GLuint id = 0;
++    GLint tex = -1, src = -1, dst = -1, sharpness = -1;
++};
++
++struct State {
++    bool tried = false;   // set up once; failing, never again
++    bool ready = false;
++    GL gl{};
++    Program first;        // the filter (FSR: the enlargement)
++    Program second;       // FSR's sharpening
++    GLuint target_tex = 0;
++    GLuint target_fbo = 0;
++    int target_w = 0, target_h = 0;
++};
++State g;
++
++GLuint Compile(GL& gl, GLenum kind, const std::string& source) {
++    const GLuint shader = gl.CreateShader(kind);
++    const GLchar* text = source.c_str();
++    gl.ShaderSource(shader, 1, &text, nullptr);
++    gl.CompileShader(shader);
++    GLint ok = 0;
++    gl.GetShaderiv(shader, kCompileStatus, &ok);
++    if (!ok) {
++        char log[1024] = {};
++        gl.GetShaderInfoLog(shader, sizeof(log) - 1, nullptr, log);
++        std::cerr << "[Upscale] Shader refused: " << log << std::endl;
++        gl.DeleteShader(shader);
++        return 0;
++    }
++    return shader;
++}
++
++bool Link(GL& gl, Program& out, const char* body) {
++    const GLuint vs = Compile(gl, kVertexShader, kVertex);
++    const GLuint fs = Compile(gl, kFragmentShader, std::string(kHeader) + body);
++    if (vs == 0 || fs == 0) {
++        if (vs) gl.DeleteShader(vs);
++        if (fs) gl.DeleteShader(fs);
++        return false;
++    }
++    const GLuint program = gl.CreateProgram();
++    gl.AttachShader(program, vs);
++    gl.AttachShader(program, fs);
++    // 0: the desktop's fixed-function vertex position aliases it, which a
++    // compatibility context needs enabled to draw at all.
++    gl.BindAttribLocation(program, 0, "a_pos");
++    gl.BindAttribLocation(program, 1, "a_uv");
++    gl.LinkProgram(program);
++    gl.DeleteShader(vs);
++    gl.DeleteShader(fs);
++    GLint ok = 0;
++    gl.GetProgramiv(program, kLinkStatus, &ok);
++    if (!ok) {
++        char log[1024] = {};
++        gl.GetProgramInfoLog(program, sizeof(log) - 1, nullptr, log);
++        std::cerr << "[Upscale] Program refused: " << log << std::endl;
++        gl.DeleteProgram(program);
++        return false;
++    }
++    out.id = program;
++    out.tex = gl.GetUniformLocation(program, "u_tex");
++    out.src = gl.GetUniformLocation(program, "u_src");
++    out.dst = gl.GetUniformLocation(program, "u_dst");
++    out.sharpness = gl.GetUniformLocation(program, "u_sharpness");
++    return true;
++}
++
++bool Setup(SDL_Renderer* renderer) {
++    g.tried = true;
++    SDL_RendererInfo info;
++    if (SDL_GetRendererInfo(renderer, &info) != 0) return false;
++    if (SDL_strcmp(info.name, "opengl") != 0 && SDL_strcmp(info.name, "opengles2") != 0) {
++        std::cerr << "[Upscale] Renderer " << info.name << " has no shaders of ours" << std::endl;
++        return false;
++    }
++    if (!Load(g.gl)) {
++        std::cerr << "[Upscale] Missing GL entry points" << std::endl;
++        return false;
++    }
++    const Filter filter = Chosen();
++    const char* body = filter == Filter::Pixel ? kPixel
++                     : filter == Filter::Bicubic ? kBicubic
++                     : filter == Filter::Fsr ? kLanczos : kCrt;
++    if (!Link(g.gl, g.first, body)) return false;
++    if (filter == Filter::Fsr && !Link(g.gl, g.second, kRcas)) return false;
++    std::cout << "[Upscale] Filter ready on " << info.name << std::endl;
++    return true;
++}
++
++// What SDL's renderer has set that a pass changes, put back after it.
++struct Saved {
++    GLint program = 0, active = 0, texture = 0, buffer = 0, framebuffer = 0;
++    GLint viewport[4] = {};
++    GLboolean blend = 0, scissor = 0;
++    GLint attrib[2] = {};
++};
++
++void Save(GL& gl, Saved& s) {
++    gl.GetIntegerv(kCurrentProgram, &s.program);
++    gl.GetIntegerv(kActiveTexture, &s.active);
++    gl.ActiveTexture(kTexture0);
++    gl.GetIntegerv(kTextureBinding2D, &s.texture);
++    gl.GetIntegerv(kArrayBufferBinding, &s.buffer);
++    gl.GetIntegerv(kFramebufferBinding, &s.framebuffer);
++    gl.GetIntegerv(kViewport, s.viewport);
++    s.blend = gl.IsEnabled(kBlend);
++    s.scissor = gl.IsEnabled(kScissorTest);
++    for (GLuint i = 0; i < 2; ++i) gl.GetVertexAttribiv(i, kAttribEnabled, &s.attrib[i]);
++}
++
++void Restore(GL& gl, const Saved& s) {
++    for (GLuint i = 0; i < 2; ++i) {
++        if (s.attrib[i]) gl.EnableVertexAttribArray(i);
++        else gl.DisableVertexAttribArray(i);
++    }
++    if (s.scissor) gl.Enable(kScissorTest);
++    if (s.blend) gl.Enable(kBlend);
++    gl.Viewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
++    gl.BindFramebuffer(kFramebuffer, static_cast<GLuint>(s.framebuffer));
++    gl.BindBuffer(kArrayBuffer, static_cast<GLuint>(s.buffer));
++    gl.BindTexture(kTexture2D, static_cast<GLuint>(s.texture));
++    gl.ActiveTexture(static_cast<GLenum>(s.active));
++    gl.UseProgram(static_cast<GLuint>(s.program));
++}
++
++// One pass: `program` over the whole viewport, the texture bound on unit 0.
++// `flip`: SDL's render targets hold the picture's top row at v = 0.
++void Pass(GL& gl, const Program& program, float src_w, float src_h, float dst_w, float dst_h,
++          bool flip, float u_max, float v_max) {
++    const float top = flip ? 0.0f : v_max;
++    const float bottom = flip ? v_max : 0.0f;
++    const GLfloat pos[] = {-1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f};
++    const GLfloat uv[] = {0.f, bottom, u_max, bottom, 0.f, top, u_max, top};
++    gl.UseProgram(program.id);
++    gl.Uniform1i(program.tex, 0);
++    gl.Uniform2f(program.src, src_w, src_h);
++    gl.Uniform2f(program.dst, dst_w, dst_h);
++    if (program.sharpness >= 0) gl.Uniform1f(program.sharpness, 0.85f);
++    gl.EnableVertexAttribArray(0);
++    gl.EnableVertexAttribArray(1);
++    gl.VertexAttribPointer(0, 2, kFloat, 0, 0, pos);
++    gl.VertexAttribPointer(1, 2, kFloat, 0, 0, uv);
++    gl.DrawArrays(kTriangleStrip, 0, 4);
++}
++
++// FSR's intermediate picture, at the size the frame is shown.
++bool Target(GL& gl, int w, int h) {
++    if (g.target_fbo != 0 && g.target_w == w && g.target_h == h) {
++        gl.BindFramebuffer(kFramebuffer, g.target_fbo);
++        return true;
++    }
++    if (g.target_tex == 0) gl.GenTextures(1, &g.target_tex);
++    if (g.target_fbo == 0) gl.GenFramebuffers(1, &g.target_fbo);
++    gl.BindTexture(kTexture2D, g.target_tex);
++    gl.TexImage2D(kTexture2D, 0, static_cast<GLint>(kRGBA), w, h, 0, kRGBA, kUnsignedByte, nullptr);
++    gl.TexParameteri(kTexture2D, kMinFilter, static_cast<GLint>(kNearest));
++    gl.TexParameteri(kTexture2D, kMagFilter, static_cast<GLint>(kNearest));
++    gl.TexParameteri(kTexture2D, kWrapS, static_cast<GLint>(kClampToEdge));
++    gl.TexParameteri(kTexture2D, kWrapT, static_cast<GLint>(kClampToEdge));
++    gl.BindFramebuffer(kFramebuffer, g.target_fbo);
++    gl.FramebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2D, g.target_tex, 0);
++    if (gl.CheckFramebufferStatus(kFramebuffer) != kFramebufferComplete) return false;
++    g.target_w = w;
++    g.target_h = h;
++    return true;
++}
++
++} // namespace
++
++bool Wanted() { return Chosen() != Filter::None; }
++
++void PrepareRenderer() {
++#if !defined(__ANDROID__) && !defined(__IPHONEOS__)
++    // Windows' default is Direct3D, which runs no shaders of ours.
++    if (Wanted() && SDL_GetHint(SDL_HINT_RENDER_DRIVER) == nullptr) {
++        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
++    }
++#endif
++}
++
++namespace {
++
++// The filter into `fbo`'s (x, y, w, h), the frame bound on unit 0 as
++// `frame_tex`. False when FSR has no intermediate picture.
++bool Render(GLuint fbo, GLint x, GLint y, int w, int h, int game_w, int game_h,
++            float tex_w, float tex_h, GLuint frame_tex) {
++    GL& gl = g.gl;
++    if (g.second.id == 0) {
++        gl.BindFramebuffer(kFramebuffer, fbo);
++        gl.Viewport(x, y, w, h);
++        Pass(gl, g.first, float(game_w), float(game_h), float(w), float(h), true, tex_w, tex_h);
++        return true;
++    }
++    // FSR: enlarged into the intermediate picture, then sharpened.
++    const bool ok = Target(gl, w, h);
++    if (ok) {
++        gl.BindTexture(kTexture2D, frame_tex);
++        gl.Viewport(0, 0, w, h);
++        Pass(gl, g.first, float(game_w), float(game_h), float(w), float(h), true, tex_w, tex_h);
++        gl.BindFramebuffer(kFramebuffer, fbo);
++        gl.BindTexture(kTexture2D, g.target_tex);
++        gl.Viewport(x, y, w, h);
++        Pass(gl, g.second, float(w), float(h), float(w), float(h), false, 1.f, 1.f);
++    }
++    gl.BindFramebuffer(kFramebuffer, fbo);
++    gl.BindTexture(kTexture2D, frame_tex);
++    return ok;
++}
++
++// For checking the filters without a screen: NOSTALGIA_UPSCALE_SHOT names a
++// BMP that the filtered frame, enlarged 2.25 times, is written to once the
++// game has run a while (the window may then be hidden: this is drawn off it).
++void Shot(int game_w, int game_h, float tex_w, float tex_h, GLuint frame_tex) {
++    static int frames = 0;
++    const char* path = SDL_getenv("NOSTALGIA_UPSCALE_SHOT");
++    if (path == nullptr || ++frames != 240) return;
++    GL& gl = g.gl;
++    auto read = reinterpret_cast<void(NOS_GLAPI*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*)>(
++        SDL_GL_GetProcAddress("glReadPixels"));
++    if (read == nullptr) return;
++    const int w = game_w * 9 / 4, h = game_h * 9 / 4;
++    GLuint tex = 0, fbo = 0;
++    gl.GenTextures(1, &tex);
++    gl.BindTexture(kTexture2D, tex);
++    gl.TexImage2D(kTexture2D, 0, static_cast<GLint>(kRGBA), w, h, 0, kRGBA, kUnsignedByte, nullptr);
++    gl.GenFramebuffers(1, &fbo);
++    gl.BindFramebuffer(kFramebuffer, fbo);
++    gl.FramebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2D, tex, 0);
++    gl.BindTexture(kTexture2D, frame_tex);
++    if (gl.CheckFramebufferStatus(kFramebuffer) == kFramebufferComplete &&
++        Render(fbo, 0, 0, w, h, game_w, game_h, tex_w, tex_h, frame_tex)) {
++        SDL_Surface* shot = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
++        if (shot != nullptr) {
++            read(0, 0, w, h, kRGBA, kUnsignedByte, shot->pixels);
++            // GL's rows run bottom up.
++            auto* rows = static_cast<unsigned char*>(shot->pixels);
++            std::string line(static_cast<size_t>(shot->pitch), '\0');
++            for (int r = 0; r < h / 2; ++r) {
++                unsigned char* a = rows + r * shot->pitch;
++                unsigned char* b = rows + (h - 1 - r) * shot->pitch;
++                std::memcpy(line.data(), a, line.size());
++                std::memcpy(a, b, line.size());
++                std::memcpy(b, line.data(), line.size());
++            }
++            SDL_SaveBMP(shot, path);
++            SDL_FreeSurface(shot);
++            std::cout << "[Upscale] Shot written to " << path << std::endl;
++        }
++    }
++    gl.DeleteFramebuffers(1, &fbo);
++    gl.DeleteTextures(1, &tex);
++    gl.BindTexture(kTexture2D, frame_tex);
++}
++
++} // namespace
++
++bool Draw(SDL_Renderer* renderer, SDL_Texture* frame, int game_w, int game_h,
++          const SDL_Rect& dest, int out_w, int out_h) {
++    if (!g.tried) g.ready = Wanted() && Setup(renderer);
++    if (!g.ready || dest.w <= 0 || dest.h <= 0) return false;
++    GL& gl = g.gl;
++    Saved saved;
++    Save(gl, saved);
++    float tex_w = 0.0f, tex_h = 0.0f;
++    if (SDL_GL_BindTexture(frame, &tex_w, &tex_h) != 0 || tex_w > 1.01f || tex_h > 1.01f) {
++        // Not bound, or a rectangle texture (coordinates in texels): no.
++        if (tex_w > 0.0f) SDL_GL_UnbindTexture(frame);
++        Restore(gl, saved);
++        g.ready = false;
++        std::cerr << "[Upscale] The frame cannot be sampled; SDL's scaling instead" << std::endl;
++        return false;
++    }
++    gl.TexParameteri(kTexture2D, kMinFilter, static_cast<GLint>(kLinear));
++    gl.TexParameteri(kTexture2D, kMagFilter, static_cast<GLint>(kLinear));
++    gl.TexParameteri(kTexture2D, kWrapS, static_cast<GLint>(kClampToEdge));
++    gl.TexParameteri(kTexture2D, kWrapT, static_cast<GLint>(kClampToEdge));
++    gl.Disable(kBlend);
++    gl.Disable(kScissorTest);
++    gl.BindBuffer(kArrayBuffer, 0);
++    GLint bound = 0;
++    gl.GetIntegerv(kTextureBinding2D, &bound);
++    const GLuint frame_tex = static_cast<GLuint>(bound);
++    Shot(game_w, game_h, tex_w, tex_h, frame_tex);
++    const bool drawn = Render(static_cast<GLuint>(saved.framebuffer), dest.x, out_h - dest.y - dest.h,
++                              dest.w, dest.h, game_w, game_h, tex_w, tex_h, frame_tex);
++    if (!drawn) {
++        g.ready = false;
++        std::cerr << "[Upscale] No intermediate picture for FSR" << std::endl;
++    }
++    SDL_GL_UnbindTexture(frame);
++    Restore(gl, saved);
++    (void)out_w;
++    return drawn;
++}
++
++void Shutdown() {
++    if (!g.ready || SDL_GL_GetCurrentContext() == nullptr) return;
++    GL& gl = g.gl;
++    if (g.first.id) gl.DeleteProgram(g.first.id);
++    if (g.second.id) gl.DeleteProgram(g.second.id);
++    if (g.target_fbo) gl.DeleteFramebuffers(1, &g.target_fbo);
++    if (g.target_tex) gl.DeleteTextures(1, &g.target_tex);
++    g = State{};
++}
++
++} // namespace HAL::Upscale
+diff --git a/src/hal/Upscale.h b/src/hal/Upscale.h
+new file mode 100644
+index 0000000..a008859
+--- /dev/null
++++ b/src/hal/Upscale.h
+@@ -0,0 +1,31 @@
++#pragma once
++
++#include <SDL.h>
++
++namespace HAL::Upscale {
++
++// Age of Nostalgia's picture filters: the finished frame enlarged onto the
++// window by a shader of our own, where the renderer is SDL's OpenGL or
++// OpenGL ES one. NOSTALGIA_UPSCALE names the filter:
++//   pixel   -- sharp pixels, their edges softened at uneven scales
++//   bicubic -- Catmull-Rom, smooth without the bilinear blur
++//   fsr     -- in the spirit of AMD FSR 1.0: a deringed Lanczos-2 enlargement,
++//              then RCAS sharpening (not AMD's own EASU)
++//   crt     -- a tube's scanlines and phosphor mask
++// Anything else (sharp, smooth, auto) is SDL's own scaling, as before.
++
++// Whether the filter asked for is one of these. Before the renderer exists:
++// on the desktop it then asks SDL for the OpenGL renderer.
++bool Wanted();
++void PrepareRenderer();
++
++// Draws `frame` (game_w x game_h) into `dest` of the window's output, after
++// the renderer's queue has been flushed. False when it cannot -- another
++// renderer, or a shader the driver refused -- and the caller draws as before.
++bool Draw(SDL_Renderer* renderer, SDL_Texture* frame, int game_w, int game_h,
++          const SDL_Rect& dest, int out_w, int out_h);
++
++// The GL objects, freed while the renderer still lives.
++void Shutdown();
++
++} // namespace HAL::Upscale
 diff --git a/src/hal/Window.cpp b/src/hal/Window.cpp
-index 4534078..1acf28b 100644
+index 4534078..f5c8b33 100644
 --- a/src/hal/Window.cpp
 +++ b/src/hal/Window.cpp
-@@ -101,10 +101,14 @@ bool Window::SetGameSize(int width, int height) {
+@@ -1,4 +1,5 @@
+ #include "Window.h"
++#include "Upscale.h"
+ #include "GraphicCache.h"
+ #include "Pad.h"
+ #include "TextInput.h"
+@@ -32,6 +33,8 @@ bool Window::Init(const Config& config) {
+     Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
+     if (config.resizable) flags |= SDL_WINDOW_RESIZABLE;
+     if (config.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
++    // Checking the picture filters off screen (hal/Upscale): no window shown.
++    if (SDL_getenv("NOSTALGIA_UPSCALE_SHOT") != nullptr) flags = (flags & ~SDL_WINDOW_SHOWN) | SDL_WINDOW_HIDDEN;
+ 
+     window = SDL_CreateWindow(
+         config.title.c_str(),
+@@ -53,6 +56,7 @@ bool Window::Init(const Config& config) {
+     Uint32 render_flags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE;
+     if (config.vsync) render_flags |= SDL_RENDERER_PRESENTVSYNC;
+ 
++    Upscale::PrepareRenderer();
+     renderer = SDL_CreateRenderer(window, -1, render_flags);
+     if (!renderer) {
+         std::cerr << "[HAL] SDL_CreateRenderer failed: " << SDL_GetError() << std::endl;
+@@ -101,10 +105,14 @@ bool Window::SetGameSize(int width, int height) {
  // Fullscreen, the pointer is kept on the game's picture: out of the letterbox
  // bars, and off the strip beside a display's camera notch, which is outside
  // the window, where the mouse is not heard and the map stops scrolling.
@@ -350,22 +1167,41 @@ index 4534078..1acf28b 100644
          SDL_SetWindowMouseRect(window, nullptr);
          return;
      }
-@@ -178,7 +182,14 @@ void Window::Present() {
+@@ -142,6 +150,7 @@ bool Window::Fullscreen() const {
+ 
+ void Window::Shutdown() {
+     if (g_main == this) g_main = nullptr;
++    Upscale::Shutdown();
+     if (frame)    { SDL_DestroyTexture(frame);     frame = nullptr; }
+     if (renderer) { SDL_DestroyRenderer(renderer); renderer = nullptr; }
+     if (window)   { SDL_DestroyWindow(window);     window = nullptr; }
+@@ -178,8 +187,24 @@ void Window::Present() {
      // A whole-number scale is drawn nearest-neighbour, keeping every pixel
      // square and sharp; any other scale is filtered.
      const bool whole = dest.w % game_w == 0 && dest.h % game_h == 0;
 -    SDL_SetTextureScaleMode(frame, whole ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+-    SDL_RenderCopy(renderer, frame, nullptr, &dest);
 +    // Age of Nostalgia's launcher picks how the finished picture is enlarged
 +    // (NOSTALGIA_UPSCALE: sharp, smooth, or auto -- upstream's choice). Only
 +    // this last step: the world's own textures keep their filtering.
++    // The shader filters (hal/Upscale) draw it themselves, SDL's queue run
++    // first; where they cannot, SDL's scaling does.
++    bool drawn = false;
++    if (Upscale::Wanted()) {
++        SDL_RenderFlush(renderer);
++        drawn = Upscale::Draw(renderer, frame, game_w, game_h, dest, out_w, out_h);
++    }
 +    static const char* upscale = SDL_getenv("NOSTALGIA_UPSCALE");
 +    SDL_ScaleMode mode = whole ? SDL_ScaleModeNearest : SDL_ScaleModeLinear;
 +    if (upscale != nullptr && SDL_strcmp(upscale, "sharp") == 0) mode = SDL_ScaleModeNearest;
 +    if (upscale != nullptr && SDL_strcmp(upscale, "smooth") == 0) mode = SDL_ScaleModeLinear;
-+    SDL_SetTextureScaleMode(frame, mode);
-     SDL_RenderCopy(renderer, frame, nullptr, &dest);
++    if (!drawn) {
++        SDL_SetTextureScaleMode(frame, mode);
++        SDL_RenderCopy(renderer, frame, nullptr, &dest);
++    }
      SDL_RenderPresent(renderer);
      GraphicCache::Get().EndFrame();
+     // The controller's pointer, and the system keyboard when a line is due
 diff --git a/src/main.cpp b/src/main.cpp
 index 74fa59e..d6a8386 100644
 --- a/src/main.cpp
@@ -397,7 +1233,7 @@ index 74fa59e..d6a8386 100644
      // unless the command line says otherwise. Windowed, the window is this
      // size; fullscreen, this frame is scaled to the desktop.
 diff --git a/src/screens/GameDialogs.cpp b/src/screens/GameDialogs.cpp
-index b0e913d..bc08d90 100644
+index b0e913d..e6021e4 100644
 --- a/src/screens/GameDialogs.cpp
 +++ b/src/screens/GameDialogs.cpp
 @@ -148,12 +148,13 @@ constexpr MenuButton kMenuButtons[] = {
@@ -426,7 +1262,7 @@ index b0e913d..bc08d90 100644
          DrawButton(r, theme, b, StateOf(b, S().mx, S().my, S().held));
      }
  }
-@@ -1024,6 +1026,130 @@ void DrawChatLine(SDL_Renderer* r, int w, int h) {
+@@ -1024,6 +1026,170 @@ void DrawChatLine(SDL_Renderer* r, int w, int h) {
      DrawTextField(r, theme, s.chat);
  }
  
@@ -444,7 +1280,8 @@ index b0e913d..bc08d90 100644
 +    {"Recursos infinitos", ECS::Cheats::kPanelInfinite},
 +    {"Modo deus (sem dano)", ECS::Cheats::kPanelGod},
 +    {"Golpe fatal", ECS::Cheats::kPanelOneHit},
-+    {"Construir e treinar na hora", ECS::Cheats::kAegis},
++    {"Construção instantânea", ECS::Cheats::kPanelInstantBuild},
++    {"Treinar, pesquisar e coletar na hora", ECS::Cheats::kAegis},
 +    {"Sem limite de população", ECS::Cheats::kPanelNoPopulation},
 +    {"Mapa revelado, sem névoa", ECS::Cheats::kPanelReveal},
 +    {"Comandar animais", ECS::Cheats::kNaturalWonders},
@@ -464,14 +1301,37 @@ index b0e913d..bc08d90 100644
 +    {"Vencer a partida", ECS::Cheats::kWinner},
 +};
 +constexpr int kPanelTop = 78;
-+constexpr int kPanelPitch = 38;
++// Below the actions, the soldiers' row: how many of each, and the button.
++constexpr int kActionRows = static_cast<int>(std::size(kPanelActions)) + 1;
++constexpr int kTroopCounts[] = {1, 5, 10, 20};
++int g_troops = 1;  // index into kTroopCounts
 +
++// Rows share the parchment's height down to the close button, at most 38
++// apart.
++int PanelPitch(const Theme& theme, int rows) {
++    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
++    return std::clamp((size.y - 62 - kPanelTop) / rows, 30, 38);
++}
 +SDL_Rect PanelSwitchBox(const Theme& theme, int row) {
-+    return SDL_Rect{theme.origin.x + 36, theme.origin.y + kPanelTop + row * kPanelPitch, 39, 39};
++    const int pitch = PanelPitch(theme, static_cast<int>(std::size(kPanelSwitches)));
++    return SDL_Rect{theme.origin.x + 36, theme.origin.y + kPanelTop + row * pitch, 39, 39};
 +}
 +SDL_Rect PanelActionRect(const Theme& theme, int row) {
 +    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
-+    return SDL_Rect{theme.origin.x + size.x - 36 - 270, theme.origin.y + kPanelTop + 4 + row * kPanelPitch, 270, 30};
++    const int pitch = PanelPitch(theme, kActionRows);
++    return SDL_Rect{theme.origin.x + size.x - 36 - 270, theme.origin.y + kPanelTop + 4 + row * pitch, 270, 28};
++}
++// The soldiers' row: the count (a click steps it) and the button.
++SDL_Rect PanelTroopCount(const Theme& theme) {
++    SDL_Rect r = PanelActionRect(theme, kActionRows - 1);
++    r.w = 56;
++    return r;
++}
++SDL_Rect PanelTroopButton(const Theme& theme) {
++    SDL_Rect r = PanelActionRect(theme, kActionRows - 1);
++    r.x += 62;
++    r.w -= 62;
++    return r;
 +}
 +SDL_Rect PanelClose(const Theme& theme) {
 +    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
@@ -482,6 +1342,7 @@ index b0e913d..bc08d90 100644
 +    namespace C = ECS::Cheats;
 +    switch (code) {
 +    case C::kPanelInfinite: return C::Infinite(me);
++    case C::kPanelInstantBuild: return C::InstantBuild(me);
 +    case C::kPanelGod: return C::God(me);
 +    case C::kPanelOneHit: return C::OneHit(me);
 +    case C::kAegis: return C::Aegis(registry, me);
@@ -519,6 +1380,11 @@ index b0e913d..bc08d90 100644
 +            Button b{PanelActionRect(theme, row), kPanelActions[row].label, Text::kBlackletter14};
 +            DrawButton(r, theme, b, StateOf(b, s.mx, s.my, s.held));
 +        }
++        const std::string count = "x" + std::to_string(kTroopCounts[g_troops]);
++        Button step{PanelTroopCount(theme), count, Text::kBlackletter14};
++        DrawButton(r, theme, step, StateOf(step, s.mx, s.my, s.held));
++        Button troops{PanelTroopButton(theme), "Tropas de cada tipo", Text::kBlackletter14};
++        DrawButton(r, theme, troops, StateOf(troops, s.mx, s.my, s.held));
 +    }
 +    Button close{PanelClose(theme), "Fechar", Text::kBlackletter14};
 +    DrawButton(r, theme, close, StateOf(close, s.mx, s.my, s.held));
@@ -551,13 +1417,23 @@ index b0e913d..bc08d90 100644
 +            return false;
 +        }
 +    }
++    if (Hit(PanelTroopCount(theme), x, y)) {
++        Click();
++        g_troops = (g_troops + 1) % static_cast<int>(std::size(kTroopCounts));
++        return false;
++    }
++    if (Hit(PanelTroopButton(theme), x, y)) {
++        Click();
++        queue.PushCommand(Core::CheatCommand{ECS::Cheats::kPanelTroops + kTroopCounts[g_troops], me});
++        return false;
++    }
 +    return false;
 +}
 +
  uint32_t SinOf(Dialog d) {
      switch (d) {
      case Dialog::Options: return Sin::kGameDialog;
-@@ -1088,7 +1214,8 @@ bool Paused() {
+@@ -1088,7 +1254,8 @@ bool Paused() {
      if (S().paused) return true;
      // A single-player game stands still behind its dialogs; the achievements
      // at the end, too. Typing a line of chat does not stop it.
@@ -567,7 +1443,7 @@ index b0e913d..bc08d90 100644
  }
  
  void TogglePause() { S().paused = !S().paused; }
-@@ -1120,6 +1247,7 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+@@ -1120,6 +1287,7 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
          if (s.dialog == Dialog::None) {
              // F10 is the menu's own key, not one of the table's.
              if (key == SDLK_F10) { Open(Dialog::Menu); return true; }
@@ -575,7 +1451,7 @@ index b0e913d..bc08d90 100644
              if (HK::Is(e.key, HK::kGameCommands, HK::kPause)) { TogglePause(); return true; }
              if (HK::Is(e.key, HK::kGameCommands, HK::kDiplomacy)) { Open(Dialog::Diplomacy); return true; }
              if (HK::Is(e.key, HK::kGameCommands, HK::kObjectives)) { Open(Dialog::Objectives); return true; }
-@@ -1205,6 +1333,9 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+@@ -1205,6 +1373,9 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
      case Dialog::Chat:
          if (up && ChatClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
          break;
@@ -585,7 +1461,7 @@ index b0e913d..bc08d90 100644
      case Dialog::Objectives:
          if (up && ObjectivesClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
          if (e.type == SDL_MOUSEWHEEL) {
-@@ -1323,6 +1454,7 @@ void Draw(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
+@@ -1323,6 +1494,7 @@ void Draw(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
      case Dialog::Objectives: DrawObjectives(r, sim, w, h); break;
      case Dialog::Options: DrawOptionsDialog(r, w, h); break;
      case Dialog::Chat: DrawChat(r, sim, w, h); break;
@@ -606,7 +1482,7 @@ index a109c5a..93ea0c1 100644
  
  // What a dialog asks of the game.
 diff --git a/src/verify/CheatsCheck.cpp b/src/verify/CheatsCheck.cpp
-index 810819a..8fe4472 100644
+index 810819a..5864cac 100644
 --- a/src/verify/CheatsCheck.cpp
 +++ b/src/verify/CheatsCheck.cpp
 @@ -9,6 +9,9 @@
@@ -619,7 +1495,7 @@ index 810819a..8fe4472 100644
  #include "ecs/Orders.h"
  #include "ecs/Players.h"
  #include "ecs/Simulation.h"
-@@ -197,6 +200,76 @@ bool CheckCheats() {
+@@ -197,6 +200,120 @@ bool CheckCheats() {
          }
      }
  
@@ -689,6 +1565,50 @@ index 810819a..8fe4472 100644
 +        if (ok()) {
 +            panel(C::kCobra);
 +            if (Count(reg, 1, cobra) != 1) verdict = "the panel's Cobra needed the lobby's leave";
++        }
++        // Instant construction: a foundation laid with nobody to build it,
++        // standing whole a tick later.
++        if (ok()) {
++            panel(C::kPanelInstantBuild);
++            entt::entity tc = entt::null;
++            auto owned = reg.view<const ECS::Components::Building, const ECS::Components::Owner,
++                                  const ECS::Components::Transform>();
++            for (auto b : owned) {
++                if (owned.get<const ECS::Components::Owner>(b).player_id == 1) tc = b;
++            }
++            const auto at = reg.get<ECS::Components::Transform>(tc).position;
++            entt::entity site = entt::null;
++            for (int r = 5; r < 14 && site == entt::null; ++r) {
++                for (int d = -r; d <= r && site == entt::null; ++d) {
++                    const int x = Physics::TileOf(at.x) + d, y = Physics::TileOf(at.y) - r;
++                    if (ECS::Buildings::CanPlace(grid, house, x, y)) {
++                        site = ECS::Buildings::Place(reg, grid, house, 1, x, y, false);
++                    }
++                }
++            }
++            sim.Update(16);
++            const auto* b = site != entt::null ? reg.try_get<ECS::Components::Building>(site) : nullptr;
++            if (b == nullptr || b->state != ECS::Components::BuildingState::Complete) {
++                verdict = "instant construction left the foundation unbuilt";
++            } else if (reg.get<ECS::Components::Health>(site).current_hp !=
++                       reg.get<ECS::Components::Health>(site).max_hp) {
++                verdict = "instant construction left the building hurt";
++            }
++            panel(C::kPanelInstantBuild);
++        }
++        // Soldiers: three of every kind the player trains now.
++        if (ok()) {
++            const auto kinds = C::Troops(reg, 1);
++            int before_n = 0;
++            for (int id : kinds) before_n += Count(reg, 1, id);
++            panel(C::kPanelTroops + 3);
++            int after_n = 0;
++            for (int id : kinds) after_n += Count(reg, 1, id);
++            std::printf("cheats: %d kinds of soldier, %d given\n", static_cast<int>(kinds.size()),
++                        after_n - before_n);
++            if (kinds.empty() || after_n - before_n != 3 * static_cast<int>(kinds.size())) {
++                verdict = "the panel's soldiers did not come";
++            }
 +        }
 +        C::NewGame(false);
 +    }

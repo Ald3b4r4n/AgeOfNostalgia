@@ -118,9 +118,13 @@ data class LaunchOptions(
  * Só o último passo: o terreno e os sprites mantêm o filtro do próprio motor.
  */
 enum class ImageFilter(val hint: String, val label: String, val description: String) {
-    SHARP("sharp", "Nítido (pixel art)", "Pixels quadrados e nítidos, como num monitor CRT de época."),
-    SMOOTH("smooth", "Suave (bilinear)", "A imagem ampliada é suavizada, sem serrilhado."),
     BEST("auto", "Automático", "Nítido quando a tela é múltipla exata da resolução do jogo; suave nas demais."),
+    SHARP("sharp", "Nítido", "Pixels quadrados, sem nenhum filtro. Pode serrilhar em escalas quebradas."),
+    SMOOTH("smooth", "Suave (bilinear)", "A imagem ampliada é suavizada, sem serrilhado, mas fica um pouco borrada."),
+    PIXEL("pixel", "Pixel art suave", "Pixels nítidos com as bordas alisadas: o melhor para pixel art em qualquer escala."),
+    BICUBIC("bicubic", "Bicúbico", "Ampliação Catmull-Rom: mais nítida que a bilinear, sem pixels quadrados."),
+    FSR("fsr", "FSR (nitidez AMD)", "Ampliação Lanczos com o realce RCAS do AMD FSR 1.0. Mais nítido em telas grandes."),
+    CRT("crt", "CRT (tubo)", "Linhas de varredura e máscara de fósforo de um monitor de tubo dos anos 90."),
 }
 
 /** Configurações do launcher, guardadas num arquivo .properties. */

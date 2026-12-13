@@ -157,9 +157,10 @@ private object CheatPanel {
         "Recursos infinitos" to "Construir, treinar e pesquisar não gastam nada.",
         "Modo deus (sem dano)" to "Suas unidades e prédios não sofrem dano.",
         "Golpe fatal" to "Cada golpe ou flecha sua derruba o alvo.",
-        "Construir e treinar na hora" to "Prédios sobem e unidades saem num instante.",
+        "Construção instantânea" to "A fundação já nasce pronta, sem precisar de aldeão.",
+        "Treinar, pesquisar e coletar na hora" to "Unidades, tecnologias e coleta num instante.",
         "Sem limite de população" to "Sem casas e sem o teto de 200.",
-        "Mapa revelado, sem névoa" to "Todo o mapa explorado e à vista.",
+        "Mapa revelado, sem névoa" to "Libera o mapa todo: explorado e à vista, inimigos inclusive.",
         "Comandar animais" to "Controle os animais selvagens do mapa.",
     )
     val actions = listOf(
@@ -171,6 +172,8 @@ private object CheatPanel {
         "Ganhar um Sabotador" to "A unidade explosiva do original.",
         "Destruir os inimigos" to "Todos os jogadores que não são seus aliados.",
         "Vencer a partida" to "Vitória imediata.",
+        "Tropas de cada tipo (x1, x5, x10, x20)" to
+            "Toque no número para escolher a quantidade: chega essa quantidade de cada soldado que você já pode treinar, saindo do quartel, da estrebaria e dos outros.",
     )
 }
 

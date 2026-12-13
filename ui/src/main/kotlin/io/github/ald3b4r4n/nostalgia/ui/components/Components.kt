@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ald3b4r4n.nostalgia.ui.Platform
@@ -262,6 +263,7 @@ fun GoldButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    subtitle: String? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val alpha = if (enabled) 1f else 0.45f
@@ -282,11 +284,16 @@ fun GoldButton(
                 Icon(icon, null, tint = Color(0xFF2A1C00).copy(alpha = alpha), modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(
-                text,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color(0xFF2A1C00).copy(alpha = alpha),
-            )
+            Column {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(0xFF2A1C00).copy(alpha = alpha),
+                )
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF4A3305).copy(alpha = alpha))
+                }
+            }
         }
     }
 }
@@ -317,6 +324,47 @@ fun GoldOutlineButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.titleSmall, color = Brand.GoldLight.copy(alpha = alpha))
+    }
+}
+
+/**
+ * O atalho de partida rápida: um ladrilho escuro de bordas azuis e um raio num
+ * medalhão, bem diferente do botão dourado "Jogar", com o mapa e a dificuldade
+ * escolhidos na segunda linha.
+ */
+@Composable
+fun QuickPlayTile(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val alpha = if (enabled) 1f else 0.45f
+    Row(
+        modifier
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF1B2C5C), Color(0xFF0D1631))), alpha = 0.92f * alpha)
+            .border(1.5.dp, Brush.verticalGradient(listOf(Color(0xFF7FA6FF), Color(0xFF2E4A8F))), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFF3B5FC0), Color(0xFF16244F))))
+                .border(1.5.dp, Color(0xFF9DBBFF).copy(alpha = alpha), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = Color(0xFFFFE08A).copy(alpha = alpha), modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = alpha))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C9F2).copy(alpha = alpha),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

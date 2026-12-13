@@ -11,7 +11,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
 import io.github.ald3b4r4n.nostalgia.ui.components.GoldButton
 import io.github.ald3b4r4n.nostalgia.ui.components.GoldMedallion
-import io.github.ald3b4r4n.nostalgia.ui.components.GoldOutlineButton
+import io.github.ald3b4r4n.nostalgia.ui.components.QuickPlayTile
 import io.github.ald3b4r4n.nostalgia.ui.components.rememberArt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -157,24 +157,37 @@ private fun Hero(state: AppState, ready: Boolean, wide: Boolean) {
             Modifier.fillMaxWidth().padding(if (wide) 32.dp else 20.dp),
             horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Emblem(if (wide) 112.dp else 88.dp, laurel = true)
-                Spacer(Modifier.width(14.dp))
-                Column {
+            // No celular o emblema vai acima do título, que assim cabe numa
+            // linha só; na tela larga, ao lado.
+            val title: @Composable () -> Unit = {
+                Column(horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
                     Text(
                         "AGE OF",
                         style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 6.sp, brush = Brand.gold),
                     )
                     Text(
                         "NOSTALGIA",
+                        maxLines = 1,
+                        softWrap = false,
                         style = MaterialTheme.typography.displaySmall.copy(
                             brush = Brush.verticalGradient(listOf(Brand.GoldLight, Brand.Gold, Brand.GoldDark)),
                             letterSpacing = 2.sp,
-                            fontSize = if (wide) 44.sp else 34.sp,
+                            fontSize = if (wide) 44.sp else 36.sp,
                             shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 6f),
                         ),
                     )
                 }
+            }
+            if (wide) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Emblem(112.dp, laurel = true)
+                    Spacer(Modifier.width(14.dp))
+                    title()
+                }
+            } else {
+                Emblem(84.dp, laurel = true)
+                Spacer(Modifier.height(6.dp))
+                title()
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -183,12 +196,25 @@ private fun Hero(state: AppState, ready: Boolean, wide: Boolean) {
                 color = Color.White.copy(alpha = 0.88f),
             )
             Spacer(Modifier.height(22.dp))
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GoldButton("Jogar", onClick = { state.playMenu() }, enabled = ready, icon = Icons.Rounded.PlayArrow)
-                val diff = LaunchOptions.DIFFICULTIES.firstOrNull { it.first == options.difficulty }?.second ?: ""
-                GoldOutlineButton("Partida rápida · ${options.map} · $diff", onClick = { state.playQuick() }, enabled = ready,
-                    icon = Icons.Rounded.Bolt)
+            val diff = LaunchOptions.DIFFICULTIES.firstOrNull { it.first == options.difficulty }?.second ?: ""
+            val play: @Composable (Modifier) -> Unit = { m ->
+                GoldButton("Jogar", onClick = { state.playMenu() }, modifier = m, enabled = ready,
+                    icon = Icons.Rounded.PlayArrow, subtitle = "Menu do jogo: campanhas, escaramuça e saves")
+            }
+            val quick: @Composable (Modifier) -> Unit = { m ->
+                QuickPlayTile("Partida rápida", "${options.map} · $diff · direto no mapa", onClick = { state.playQuick() },
+                    modifier = m, enabled = ready, icon = Icons.Rounded.Bolt)
+            }
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    play(Modifier)
+                    quick(Modifier)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    play(Modifier.fillMaxWidth())
+                    quick(Modifier.fillMaxWidth())
+                }
             }
             if (!ready) {
                 Spacer(Modifier.height(10.dp))
