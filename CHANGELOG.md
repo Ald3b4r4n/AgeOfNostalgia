@@ -3,6 +3,11 @@
 Todas as versões publicadas do Age of Nostalgia. Cada build vai para o GitHub Releases
 (Android e Windows).
 
+## [1.2.1] - 2026-12-13
+
+- Android: os filtros FSR, Bicúbico, Pixel art suave e CRT deixavam o jogo azulado (vermelho e azul trocados no OpenGL ES). Corrigido.
+- Painel de cheats: "Adicionar tropas" ganhou uma linha própria embaixo, ao lado do Fechar, para não parecer parte de "Comandar animais".
+
 ## [1.2.0] - 2026-12-13
 
 - Novos filtros de imagem por shader: FSR (ampliação Lanczos + realce RCAS do AMD FSR 1.0), Bicúbico, Pixel art suave e CRT (linhas de varredura). No Windows o jogo passa a usar OpenGL quando um deles é escolhido.

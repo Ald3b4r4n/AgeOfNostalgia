@@ -172,8 +172,8 @@ private object CheatPanel {
         "Ganhar um Sabotador" to "A unidade explosiva do original.",
         "Destruir os inimigos" to "Todos os jogadores que não são seus aliados.",
         "Vencer a partida" to "Vitória imediata.",
-        "Tropas de cada tipo (x1, x5, x10, x20)" to
-            "Toque no número para escolher a quantidade: chega essa quantidade de cada soldado que você já pode treinar, saindo do quartel, da estrebaria e dos outros.",
+        "Adicionar tropas (x1, x5, x10, x20)" to
+            "Na linha de baixo do painel. Toque no número para escolher a quantidade e em Adicionar: chega essa quantidade de cada soldado que você já pode treinar, saindo do quartel, da estrebaria e dos outros.",
     )
 }
 

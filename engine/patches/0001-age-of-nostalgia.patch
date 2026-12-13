@@ -1,5 +1,5 @@
 diff --git a/src/ecs/Buildings.cpp b/src/ecs/Buildings.cpp
-index 6a42876..822ba36 100644
+index f0728f5..b7fa7a2 100644
 --- a/src/ecs/Buildings.cpp
 +++ b/src/ecs/Buildings.cpp
 @@ -5,6 +5,8 @@
@@ -48,7 +48,7 @@ index 6a42876..822ba36 100644
  
  void Destroy(entt::registry& registry, Physics::Grid& grid, entt::entity building,
 diff --git a/src/ecs/Cheats.cpp b/src/ecs/Cheats.cpp
-index c96b661..1377b6b 100644
+index 5d2af8e..91246b8 100644
 --- a/src/ecs/Cheats.cpp
 +++ b/src/ecs/Cheats.cpp
 @@ -4,6 +4,9 @@
@@ -245,7 +245,7 @@ index c96b661..1377b6b 100644
 +
  } // namespace ECS::Cheats
 diff --git a/src/ecs/Cheats.h b/src/ecs/Cheats.h
-index a0f4938..f0c6aa3 100644
+index e03a41c..376eb72 100644
 --- a/src/ecs/Cheats.h
 +++ b/src/ecs/Cheats.h
 @@ -1,4 +1,6 @@
@@ -304,7 +304,7 @@ index a0f4938..f0c6aa3 100644
 +
  } // namespace ECS::Cheats
 diff --git a/src/ecs/Combat.cpp b/src/ecs/Combat.cpp
-index 6dc6240..e573cd8 100644
+index 43ee07e..c65c76a 100644
 --- a/src/ecs/Combat.cpp
 +++ b/src/ecs/Combat.cpp
 @@ -35,6 +35,7 @@
@@ -329,7 +329,7 @@ index 6dc6240..e573cd8 100644
      const int whole = health.wound.ToInt();
      health.wound = health.wound - Core::Fixed32(whole);
 diff --git a/src/ecs/Players.cpp b/src/ecs/Players.cpp
-index 614e1bb..9c4e6d4 100644
+index 8812767..4cf29fd 100644
 --- a/src/ecs/Players.cpp
 +++ b/src/ecs/Players.cpp
 @@ -3,6 +3,7 @@
@@ -357,7 +357,7 @@ index 614e1bb..9c4e6d4 100644
          if (!costs[i].paid || costs[i].amount == 0) continue;
          AddResource(player, costs[i].resource,
 diff --git a/src/ecs/Population.cpp b/src/ecs/Population.cpp
-index 122cb55..fea55e6 100644
+index c0effa7..84e614d 100644
 --- a/src/ecs/Population.cpp
 +++ b/src/ecs/Population.cpp
 @@ -5,6 +5,7 @@
@@ -377,7 +377,7 @@ index 122cb55..fea55e6 100644
  }
  
 diff --git a/src/ecs/Repairs.cpp b/src/ecs/Repairs.cpp
-index 62f5bb1..bc58764 100644
+index 8b21940..6f71cb2 100644
 --- a/src/ecs/Repairs.cpp
 +++ b/src/ecs/Repairs.cpp
 @@ -13,6 +13,7 @@
@@ -406,7 +406,7 @@ index 62f5bb1..bc58764 100644
                  }
              }
 diff --git a/src/hal/GraphicCache.cpp b/src/hal/GraphicCache.cpp
-index 3ad07ce..123eac5 100644
+index ad4648e..2e5d655 100644
 --- a/src/hal/GraphicCache.cpp
 +++ b/src/hal/GraphicCache.cpp
 @@ -93,22 +93,26 @@ bool GraphicCache::Init(SDL_Renderer* renderer,
@@ -449,7 +449,7 @@ index 3ad07ce..123eac5 100644
      arts.clear();
      banded.clear();
 diff --git a/src/hal/TextureManager.cpp b/src/hal/TextureManager.cpp
-index b94e5a5..3ca2113 100644
+index 1509aaa..0634547 100644
 --- a/src/hal/TextureManager.cpp
 +++ b/src/hal/TextureManager.cpp
 @@ -11,8 +11,11 @@ bool TextureManager::Init(SDL_Renderer* renderer) {
@@ -467,10 +467,10 @@ index b94e5a5..3ca2113 100644
      }
 diff --git a/src/hal/Upscale.cpp b/src/hal/Upscale.cpp
 new file mode 100644
-index 0000000..a867724
+index 0000000..a7d2db9
 --- /dev/null
 +++ b/src/hal/Upscale.cpp
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,628 @@
 +#include "hal/Upscale.h"
 +
 +#include <cstring>
@@ -648,6 +648,16 @@ index 0000000..a867724
 +uniform vec2 u_src;   // the texture's size, in texels
 +uniform vec2 u_dst;   // the picture's size on screen, in pixels
 +varying vec2 v_uv;
++// The colour out of the first pass. OpenGL ES has no BGRA textures: SDL
++// keeps its ARGB frame with red and blue swapped and swaps them back in its
++// own shaders (SWAP_RB, defined for it), as this must too.
++vec4 finish(vec3 c) {
++#ifdef SWAP_RB
++    return vec4(c.bgr, 1.0);
++#else
++    return vec4(c, 1.0);
++#endif
++}
 +// The texel at whole coordinates p (its centre, whatever the filtering).
 +vec3 texel(vec2 p) { return texture2D(u_tex, (p + 0.5) / u_src).rgb; }
 +// Sharp pixels whose borders are blended over one screen pixel, needing the
@@ -663,7 +673,7 @@ index 0000000..a867724
 +)";
 +
 +constexpr const char* kPixel = R"(
-+void main() { gl_FragColor = vec4(sharp(v_uv), 1.0); }
++void main() { gl_FragColor = finish(sharp(v_uv)); }
 +)";
 +
 +// Catmull-Rom over the 4x4 texels around the point.
@@ -689,7 +699,7 @@ index 0000000..a867724
 +                   texel(i + vec2( 2.0, float(y) - 1.0)) * wx.w;
 +        c += row * w;
 +    }
-+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++    gl_FragColor = finish(clamp(c, 0.0, 1.0));
 +}
 +)";
 +
@@ -722,7 +732,7 @@ index 0000000..a867724
 +    vec3 a = texel(i), b = texel(i + vec2(1.0, 0.0));
 +    vec3 d = texel(i + vec2(0.0, 1.0)), e = texel(i + vec2(1.0, 1.0));
 +    c = clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
-+    gl_FragColor = vec4(c, 1.0);
++    gl_FragColor = finish(c);
 +}
 +)";
 +
@@ -762,7 +772,7 @@ index 0000000..a867724
 +    float m = mod(floor(gl_FragCoord.x), 3.0);
 +    vec3 mask = m < 1.0 ? vec3(1.0, 0.82, 0.82) : m < 2.0 ? vec3(0.82, 1.0, 0.82) : vec3(0.82, 0.82, 1.0);
 +    c *= mix(vec3(1.0), mask * 1.12, clamp(scale - 1.0, 0.0, 1.0));
-+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++    gl_FragColor = finish(clamp(c, 0.0, 1.0));
 +}
 +)";
 +
@@ -812,9 +822,10 @@ index 0000000..a867724
 +    return shader;
 +}
 +
-+bool Link(GL& gl, Program& out, const char* body) {
++bool Link(GL& gl, Program& out, const char* body, bool swap_rb) {
 +    const GLuint vs = Compile(gl, kVertexShader, kVertex);
-+    const GLuint fs = Compile(gl, kFragmentShader, std::string(kHeader) + body);
++    const GLuint fs = Compile(gl, kFragmentShader,
++                              std::string(swap_rb ? "#define SWAP_RB\n" : "") + kHeader + body);
 +    if (vs == 0 || fs == 0) {
 +        if (vs) gl.DeleteShader(vs);
 +        if (fs) gl.DeleteShader(fs);
@@ -863,8 +874,10 @@ index 0000000..a867724
 +    const char* body = filter == Filter::Pixel ? kPixel
 +                     : filter == Filter::Bicubic ? kBicubic
 +                     : filter == Filter::Fsr ? kLanczos : kCrt;
-+    if (!Link(g.gl, g.first, body)) return false;
-+    if (filter == Filter::Fsr && !Link(g.gl, g.second, kRcas)) return false;
++    // SDL's OpenGL ES renderer: the frame's red and blue the other way round.
++    const bool swap_rb = SDL_strcmp(info.name, "opengles2") == 0;
++    if (!Link(g.gl, g.first, body, swap_rb)) return false;
++    if (filter == Filter::Fsr && !Link(g.gl, g.second, kRcas, false)) return false;
 +    std::cout << "[Upscale] Filter ready on " << info.name << std::endl;
 +    return true;
 +}
@@ -1124,7 +1137,7 @@ index 0000000..a008859
 +
 +} // namespace HAL::Upscale
 diff --git a/src/hal/Window.cpp b/src/hal/Window.cpp
-index 4534078..f5c8b33 100644
+index 8849eea..58044c1 100644
 --- a/src/hal/Window.cpp
 +++ b/src/hal/Window.cpp
 @@ -1,4 +1,5 @@
@@ -1203,7 +1216,7 @@ index 4534078..f5c8b33 100644
      GraphicCache::Get().EndFrame();
      // The controller's pointer, and the system keyboard when a line is due
 diff --git a/src/main.cpp b/src/main.cpp
-index 74fa59e..d6a8386 100644
+index c65e841..dcd5183 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -68,6 +68,7 @@
@@ -1233,7 +1246,7 @@ index 74fa59e..d6a8386 100644
      // unless the command line says otherwise. Windowed, the window is this
      // size; fullscreen, this frame is scaled to the desktop.
 diff --git a/src/screens/GameDialogs.cpp b/src/screens/GameDialogs.cpp
-index b0e913d..e6021e4 100644
+index 2e54174..e390b15 100644
 --- a/src/screens/GameDialogs.cpp
 +++ b/src/screens/GameDialogs.cpp
 @@ -148,12 +148,13 @@ constexpr MenuButton kMenuButtons[] = {
@@ -1301,8 +1314,9 @@ index b0e913d..e6021e4 100644
 +    {"Vencer a partida", ECS::Cheats::kWinner},
 +};
 +constexpr int kPanelTop = 78;
-+// Below the actions, the soldiers' row: how many of each, and the button.
-+constexpr int kActionRows = static_cast<int>(std::size(kPanelActions)) + 1;
++// The soldiers have a row of their own at the bottom, beside the close
++// button: in either column they read as part of the switch beside them.
++constexpr int kActionRows = static_cast<int>(std::size(kPanelActions));
 +constexpr int kTroopCounts[] = {1, 5, 10, 20};
 +int g_troops = 1;  // index into kTroopCounts
 +
@@ -1321,21 +1335,18 @@ index b0e913d..e6021e4 100644
 +    const int pitch = PanelPitch(theme, kActionRows);
 +    return SDL_Rect{theme.origin.x + size.x - 36 - 270, theme.origin.y + kPanelTop + 4 + row * pitch, 270, 28};
 +}
-+// The soldiers' row: the count (a click steps it) and the button.
++// The bottom row: "Adicionar tropas:", the count (a click steps it), the
++// button, and on the right the close button.
++int PanelBottom(const Theme& theme) { return theme.origin.y + ParchmentOf(theme, Sin::kGameDialog).y - 52; }
 +SDL_Rect PanelTroopCount(const Theme& theme) {
-+    SDL_Rect r = PanelActionRect(theme, kActionRows - 1);
-+    r.w = 56;
-+    return r;
++    return SDL_Rect{theme.origin.x + 196, PanelBottom(theme), 56, 30};
 +}
 +SDL_Rect PanelTroopButton(const Theme& theme) {
-+    SDL_Rect r = PanelActionRect(theme, kActionRows - 1);
-+    r.x += 62;
-+    r.w -= 62;
-+    return r;
++    return SDL_Rect{theme.origin.x + 258, PanelBottom(theme), 150, 30};
 +}
 +SDL_Rect PanelClose(const Theme& theme) {
 +    const SDL_Point size = ParchmentOf(theme, Sin::kGameDialog);
-+    return SDL_Rect{theme.origin.x + (size.x - 160) / 2, theme.origin.y + size.y - 52, 160, 30};
++    return SDL_Rect{theme.origin.x + size.x - 36 - 140, PanelBottom(theme), 140, 30};
 +}
 +
 +bool PanelSwitchOn(const entt::registry& registry, Core::PlayerId me, int code) {
@@ -1383,7 +1394,9 @@ index b0e913d..e6021e4 100644
 +        const std::string count = "x" + std::to_string(kTroopCounts[g_troops]);
 +        Button step{PanelTroopCount(theme), count, Text::kBlackletter14};
 +        DrawButton(r, theme, step, StateOf(step, s.mx, s.my, s.held));
-+        Button troops{PanelTroopButton(theme), "Tropas de cada tipo", Text::kBlackletter14};
++        DrawText(r, Text::kGeorgia10B, theme.origin.x + 40, PanelBottom(theme) + 9, "Adicionar tropas:",
++                 ink, ink, Align::Left, false);
++        Button troops{PanelTroopButton(theme), "Adicionar", Text::kBlackletter14};
 +        DrawButton(r, theme, troops, StateOf(troops, s.mx, s.my, s.held));
 +    }
 +    Button close{PanelClose(theme), "Fechar", Text::kBlackletter14};
@@ -1433,7 +1446,22 @@ index b0e913d..e6021e4 100644
  uint32_t SinOf(Dialog d) {
      switch (d) {
      case Dialog::Options: return Sin::kGameDialog;
-@@ -1088,7 +1254,8 @@ bool Paused() {
+@@ -1075,7 +1241,13 @@ void ShowAchievementsPage(int page) {
+                                        static_cast<int>(Achievements::kTimeline));
+ }
+ 
+-void Reset() { S() = Shared{}; }
++void Reset() {
++    S() = Shared{};
++    // For checking the cheat panel's look off screen (with hal/Upscale's
++    // NOSTALGIA_UPSCALE_SHOT): a game that starts with it open.
++    const char* open = SDL_getenv("NOSTALGIA_OPEN_DIALOG");
++    if (open != nullptr && SDL_strcmp(open, "cheats") == 0) S().dialog = Dialog::Cheats;
++}
+ 
+ Dialog Current() { return S().dialog; }
+ 
+@@ -1088,7 +1260,8 @@ bool Paused() {
      if (S().paused) return true;
      // A single-player game stands still behind its dialogs; the achievements
      // at the end, too. Typing a line of chat does not stop it.
@@ -1443,7 +1471,7 @@ index b0e913d..e6021e4 100644
  }
  
  void TogglePause() { S().paused = !S().paused; }
-@@ -1120,6 +1287,7 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+@@ -1120,6 +1293,7 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
          if (s.dialog == Dialog::None) {
              // F10 is the menu's own key, not one of the table's.
              if (key == SDLK_F10) { Open(Dialog::Menu); return true; }
@@ -1451,7 +1479,7 @@ index b0e913d..e6021e4 100644
              if (HK::Is(e.key, HK::kGameCommands, HK::kPause)) { TogglePause(); return true; }
              if (HK::Is(e.key, HK::kGameCommands, HK::kDiplomacy)) { Open(Dialog::Diplomacy); return true; }
              if (HK::Is(e.key, HK::kGameCommands, HK::kObjectives)) { Open(Dialog::Objectives); return true; }
-@@ -1205,6 +1373,9 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
+@@ -1205,6 +1379,9 @@ bool HandleEvent(const SDL_Event& e, ECS::Simulation& sim) {
      case Dialog::Chat:
          if (up && ChatClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
          break;
@@ -1461,7 +1489,7 @@ index b0e913d..e6021e4 100644
      case Dialog::Objectives:
          if (up && ObjectivesClick(sim, x, y, g_w, g_h)) s.dialog = Dialog::None;
          if (e.type == SDL_MOUSEWHEEL) {
-@@ -1323,6 +1494,7 @@ void Draw(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
+@@ -1323,6 +1500,7 @@ void Draw(SDL_Renderer* r, ECS::Simulation& sim, int w, int h) {
      case Dialog::Objectives: DrawObjectives(r, sim, w, h); break;
      case Dialog::Options: DrawOptionsDialog(r, w, h); break;
      case Dialog::Chat: DrawChat(r, sim, w, h); break;
@@ -1470,7 +1498,7 @@ index b0e913d..e6021e4 100644
      case Dialog::TechTree: TechTree::Draw(r, &sim.GetRegistry(), w, h); break;
      case Dialog::Diplomacy:
 diff --git a/src/screens/GameDialogs.h b/src/screens/GameDialogs.h
-index a109c5a..93ea0c1 100644
+index 4042f6b..b7cdfa5 100644
 --- a/src/screens/GameDialogs.h
 +++ b/src/screens/GameDialogs.h
 @@ -21,6 +21,7 @@ enum class Dialog {
@@ -1482,7 +1510,7 @@ index a109c5a..93ea0c1 100644
  
  // What a dialog asks of the game.
 diff --git a/src/verify/CheatsCheck.cpp b/src/verify/CheatsCheck.cpp
-index 810819a..5864cac 100644
+index 29f3743..32287f7 100644
 --- a/src/verify/CheatsCheck.cpp
 +++ b/src/verify/CheatsCheck.cpp
 @@ -9,6 +9,9 @@
