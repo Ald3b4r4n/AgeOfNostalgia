@@ -2,6 +2,8 @@
 
 <h1 align="center">Age of Nostalgia</h1>
 
+<p align="center"><i>A native Android and Windows port of <b>Age of Empires II: The Age of Kings</b> (1999, PC), built on the open-source OpenAoK engine reimplementation and played with the data from your own original CD.</i></p>
+
 <p align="center">
   <b>Age of Empires II: The Age of Kings (1999) no celular e no PC</b>, a partir do <b>seu</b> CD original.<br>
   Launcher em Kotlin + Compose para Android e Windows.
